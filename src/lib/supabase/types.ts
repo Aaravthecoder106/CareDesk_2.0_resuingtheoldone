@@ -51,6 +51,49 @@ export type Database = {
         };
         Relationships: [];
       };
+      elders: {
+        Row: {
+          id: string;
+          elder_id: string;
+          caregiver_id: string;
+          name: string;
+          phone_number: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          elder_id: string;
+          caregiver_id: string;
+          name: string;
+          phone_number: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          elder_id?: string;
+          caregiver_id?: string;
+          name?: string;
+          phone_number?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "elders_elder_id_fkey";
+            columns: ["elder_id"];
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "elders_caregiver_id_fkey";
+            columns: ["caregiver_id"];
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
       patients: {
         Row: {
           id: string;
