@@ -17,6 +17,9 @@ export const env = createEnv({
     RAZORPAY_PLAN_PRO_INDIVIDUAL_ANNUAL: z.string().min(1).default('placeholder'),
     RAZORPAY_PLAN_FAMILY_MONTHLY: z.string().min(1).default('placeholder'),
     RAZORPAY_PLAN_FAMILY_ANNUAL: z.string().min(1).default('placeholder'),
+    WHATSAPP_ACCESS_TOKEN: z.string().min(1).default('placeholder'),
+    WHATSAPP_PHONE_NUMBER_ID: z.string().min(1).default('placeholder'),
+    WHATSAPP_VERIFY_TOKEN: z.string().min(1).default('placeholder'),
   },
 
   /*
@@ -43,15 +46,18 @@ export const env = createEnv({
     RAZORPAY_PLAN_PRO_INDIVIDUAL_ANNUAL: process.env.RAZORPAY_PLAN_PRO_INDIVIDUAL_ANNUAL,
     RAZORPAY_PLAN_FAMILY_MONTHLY: process.env.RAZORPAY_PLAN_FAMILY_MONTHLY,
     RAZORPAY_PLAN_FAMILY_ANNUAL: process.env.RAZORPAY_PLAN_FAMILY_ANNUAL,
+    WHATSAPP_ACCESS_TOKEN: process.env.WHATSAPP_ACCESS_TOKEN,
+    WHATSAPP_PHONE_NUMBER_ID: process.env.WHATSAPP_PHONE_NUMBER_ID,
+    WHATSAPP_VERIFY_TOKEN: process.env.WHATSAPP_VERIFY_TOKEN,
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
   },
-  
+
   /*
    * Run `build` or `dev` with `SKIP_ENV_VALIDATION` to skip env validation.
    */
   skipValidation: !!process.env.SKIP_ENV_VALIDATION,
-  
+
   /*
    * Makes it so that empty strings are treated as undefined.
    */
