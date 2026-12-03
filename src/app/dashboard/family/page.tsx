@@ -4,7 +4,6 @@ import { useState, useEffect, useCallback, Suspense } from 'react'
 import { BorderBeam } from 'border-beam'
 import { useUser } from '@/components/auth-context'
 import { Button } from '@/components/ui/button'
-import { useLanguage } from '@/lib/i18n/language-context'
 import {
   Users,
   Check,
@@ -22,9 +21,8 @@ import {
   BarChart3,
   MessageSquare,
   FileText,
-  Sparkles,
-  ArrowRight,
   Info,
+  Phone,
 } from 'lucide-react'
 import { AiOrb } from '@/components/ai-orb'
 import Link from 'next/link'
@@ -40,6 +38,15 @@ interface FamilyMember {
   display_name?: string
   member_email?: string
   connected_user_id?: string
+}
+
+interface LinkedElder {
+  id: string
+  elder_id: string
+  caregiver_id: string
+  name: string
+  phone_number: string
+  created_at: string
 }
 
 interface Invite {
@@ -62,11 +69,11 @@ interface Notification {
 
 function FamilyContent() {
   const { user } = useUser()
-  const { t } = useLanguage()
   const searchParams = useSearchParams()
   const initialCode = searchParams.get('code') || ''
 
   const [members, setMembers] = useState<FamilyMember[]>([])
+  const [elders, setElders] = useState<LinkedElder[]>([])
   const [invites, setInvites] = useState<Invite[]>([])
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [loading, setLoading] = useState(true)
@@ -80,22 +87,30 @@ function FamilyContent() {
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [activeCareCode, setActiveCareCode] = useState<string | null>(null)
 
+  const [elderName, setElderName] = useState('')
+  const [elderPhone, setElderPhone] = useState('')
+  const [elderRelation, setElderRelation] = useState('')
+  const [linkingElder, setLinkingElder] = useState(false)
+
   const isCaregiver = user?.role === 'caregiver' || user?.user_metadata?.elder_care_role === 'caregiver' || user?.role !== 'patient'
 
   const fetchData = useCallback(async (showSpinner = true) => {
     if (showSpinner) setLoading(true)
     try {
-      const [membersRes, invitesRes, notifRes] = await Promise.all([
+      const [membersRes, invitesRes, notifRes, eldersRes] = await Promise.all([
         fetch('/api/family/members'),
         fetch('/api/family/invites'),
         fetch('/api/notifications'),
+        fetch('/api/elders'),
       ])
       const membersData = await membersRes.json()
       const invitesData = await invitesRes.json()
       const notifData = await notifRes.json()
+      const eldersData = eldersRes.ok ? await eldersRes.json() : { elders: [] }
       setMembers(membersData.members || [])
       setInvites(invitesData.invites || [])
       setNotifications((notifData.notifications || []).filter((n: Notification) => !n.read_at))
+      setElders(eldersData.elders || [])
     } catch {
       console.error('Failed to fetch connection data')
     }
@@ -114,6 +129,38 @@ function FamilyContent() {
 
   const acceptedMembers = members.filter((m) => m.status === 'accepted')
   const patientAlreadyHasCaregiver = !isCaregiver && acceptedMembers.length >= 1
+
+  async function handleLinkWhatsAppElder(e: React.FormEvent) {
+    e.preventDefault()
+    if (!elderName.trim() || !elderPhone.trim()) return
+
+    setLinkingElder(true)
+    setMessage('')
+    try {
+      const res = await fetch('/api/elders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: elderName.trim(),
+          phoneNumber: elderPhone.trim(),
+          relation: elderRelation.trim() || 'Parent / Elder',
+        }),
+      })
+      const data = await res.json()
+      if (data.ok) {
+        setMessage(`${elderName.trim()} is now connected via WhatsApp (+${data.elder.phone_number}). Any lab report, prescription, voice note, or message they send on WhatsApp will automatically update your CareDesk dashboard.`)
+        setElderName('')
+        setElderPhone('')
+        setElderRelation('')
+        fetchData(false)
+      } else {
+        setMessage(data.error || 'Failed to link elder WhatsApp number')
+      }
+    } catch {
+      setMessage('Failed to link elder WhatsApp number')
+    }
+    setLinkingElder(false)
+  }
 
   async function handleGenerateQuickCareCode() {
     if (patientAlreadyHasCaregiver) {
@@ -168,9 +215,7 @@ function FamilyContent() {
       if (data.ok) {
         setInviteEmail('')
         setShowInviteModal(false)
-        if (data.token) {
-          setActiveCareCode(data.token)
-        }
+        if (data.token) setActiveCareCode(data.token)
         if (data.emailSent) {
           setMessage(`Invitation sent to ${sentTo}.`)
         } else {
@@ -188,7 +233,6 @@ function FamilyContent() {
 
   async function handleAcceptCode() {
     if (!acceptCode.trim()) return
-
     if (patientAlreadyHasCaregiver) {
       setMessage('Patients can only connect to 1 caregiver. Disconnect your existing caregiver first to link a new one.')
       return
@@ -204,7 +248,7 @@ function FamilyContent() {
       })
       const data = await res.json()
       if (data.ok) {
-        setMessage(`Connected successfully! You are now paired. Shared medical stats, AI health consults, and care messages are unlocked.`)
+        setMessage('Connected successfully! You are now paired. Shared medical stats, AI health consults, and care messages are unlocked.')
         setAcceptCode('')
         fetchData(false)
       } else {
@@ -216,16 +260,19 @@ function FamilyContent() {
     setAccepting(false)
   }
 
-  async function handleRemove(memberId: string) {
+  async function handleRemove(memberId: string, linkedElderId?: string) {
     const confirmText = isCaregiver
       ? 'Are you sure you want to disconnect this patient?'
       : 'Are you sure you want to disconnect your caregiver?'
 
     if (!confirm(confirmText)) return
     try {
-      const res = await fetch(`/api/family/member?id=${memberId}`, { method: 'DELETE' })
-      const data = await res.json()
-      if (data.ok) fetchData(false)
+      const requests: Promise<Response>[] = [fetch(`/api/family/member?id=${memberId}`, { method: 'DELETE' })]
+      if (linkedElderId) {
+        requests.push(fetch(`/api/elders?id=${linkedElderId}`, { method: 'DELETE' }))
+      }
+      await Promise.all(requests)
+      fetchData(false)
     } catch {
       console.error('Failed to remove connection')
     }
@@ -268,7 +315,6 @@ function FamilyContent() {
 
   return (
     <div className="p-4 sm:p-5 md:p-8 max-w-[1400px]">
-      {/* Header */}
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2 mb-1.5">
@@ -278,18 +324,18 @@ function FamilyContent() {
             </span>
           </div>
           <h1 className="text-[22px] sm:text-[26px] font-bold text-deep-navy">
-            {isCaregiver ? 'connect your patients you want to care' : 'connect your caregiver'}
+            {isCaregiver ? 'Connect Your Elders via WhatsApp or Care Code' : 'Connect Your Caregiver'}
           </h1>
           <p className="mt-1 text-[14px] text-on-surface-variant">
             {isCaregiver
-              ? 'Caregivers can connect multiple patients to monitor health vitals, review lab panels, and receive AI critical alerts.'
+              ? 'Link your elderly parent by WhatsApp phone number (zero app or login needed for them) or pair with an app user via Care Code.'
               : 'Patients can connect 1 caregiver to share lab results, monitor vital trends, and coordinate care.'}
           </p>
         </div>
 
         {!patientAlreadyHasCaregiver && (
           <div className="flex items-center gap-2.5">
-            <Button onClick={handleGenerateQuickCareCode} disabled={inviting} className="btn-primary-gradient w-full sm:w-auto">
+            <Button onClick={handleGenerateQuickCareCode} disabled={inviting} variant="outline" className="border-outline-variant/60 w-full sm:w-auto">
               {inviting ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Ticket className="mr-2 size-4" />}
               Generate Care Code
             </Button>
@@ -301,7 +347,6 @@ function FamilyContent() {
         )}
       </div>
 
-      {/* Patient 1-Caregiver Rule Banner */}
       {!isCaregiver && (
         <div className="mb-6 rounded-2xl border border-primary/20 bg-primary/5 p-4 flex items-start gap-3">
           <Info className="size-5 text-primary shrink-0 mt-0.5" />
@@ -314,17 +359,6 @@ function FamilyContent() {
         </div>
       )}
 
-      {/* Caregiver Multi-Patient Rule Banner */}
-      {isCaregiver && (
-        <div className="mb-6 rounded-2xl border border-secondary/20 bg-secondary/5 p-4 flex items-start gap-3">
-          <Info className="size-5 text-secondary shrink-0 mt-0.5" />
-          <div className="text-[13px] text-on-surface leading-relaxed">
-            <strong>Multi-Patient Support:</strong> As a caregiver, you can connect multiple patients you want to care for. Each patient will be listed in your Care Circle with real-time AI alerts.
-          </div>
-        </div>
-      )}
-
-      {/* Status / Celebration Message */}
       {message && (
         <div className="mb-6 glass-panel rounded-2xl p-4 border border-secondary/30 bg-secondary/5 animate-fadeIn flex items-center justify-between">
           <p className="text-[14px] font-medium text-deep-navy">{message}</p>
@@ -334,44 +368,108 @@ function FamilyContent() {
         </div>
       )}
 
-      {/* Pairing Section (Hidden for patients who already have 1 caregiver) */}
+      {/* WhatsApp-First Elder Onboarding (Caregivers Only) */}
+      {isCaregiver && (
+        <div className="mb-8">
+          <BorderBeam size="md" colorVariant="ocean" strength={0.8} theme="light">
+            <form onSubmit={handleLinkWhatsAppElder} className="glass-panel-strong rounded-2xl p-5 sm:p-6 border-2 border-emerald-500/30">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                <div className="flex items-center gap-2.5">
+                  <div className="size-10 rounded-xl bg-emerald-500/15 text-emerald-700 flex items-center justify-center">
+                    <MessageCircle className="size-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-[18px] font-bold text-deep-navy">Add Elder via WhatsApp</h3>
+                    <p className="text-[13px] text-on-surface-variant">
+                      No CareDesk app or login required for your parent — they just send reports, voice notes, or questions on WhatsApp.
+                    </p>
+                  </div>
+                </div>
+                <span className="self-start sm:self-center text-[11px] font-bold tracking-wider uppercase text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-full">
+                  Recommended · Zero App Setup
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                <div className="sm:col-span-4">
+                  <label className="block text-[12px] font-semibold text-deep-navy mb-1">Elder Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={elderName}
+                    onChange={(e) => setElderName(e.target.value)}
+                    placeholder="e.g. Maa (Sita Devi)"
+                    className="w-full rounded-xl bg-white/80 border border-outline-variant/60 focus:border-emerald-600 px-3.5 py-2.5 text-[14px] text-deep-navy outline-none"
+                  />
+                </div>
+                <div className="sm:col-span-4">
+                  <label className="block text-[12px] font-semibold text-deep-navy mb-1">WhatsApp Number (with country code)</label>
+                  <div className="relative">
+                    <Phone className="size-4 text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="tel"
+                      required
+                      value={elderPhone}
+                      onChange={(e) => setElderPhone(e.target.value)}
+                      placeholder="e.g. +91 98765 43210"
+                      className="w-full rounded-xl bg-white/80 border border-outline-variant/60 focus:border-emerald-600 pl-9 pr-3.5 py-2.5 text-[14px] text-deep-navy outline-none"
+                    />
+                  </div>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-[12px] font-semibold text-deep-navy mb-1">Relation</label>
+                  <input
+                    type="text"
+                    value={elderRelation}
+                    onChange={(e) => setElderRelation(e.target.value)}
+                    placeholder="Mother / Father"
+                    className="w-full rounded-xl bg-white/80 border border-outline-variant/60 focus:border-emerald-600 px-3.5 py-2.5 text-[14px] text-deep-navy outline-none"
+                  />
+                </div>
+                <div className="sm:col-span-2 flex items-end">
+                  <Button
+                    type="submit"
+                    disabled={linkingElder || !elderName.trim() || !elderPhone.trim()}
+                    className="w-full btn-primary-gradient py-2.5 text-[14px] font-bold h-[42px]"
+                  >
+                    {linkingElder ? <Loader2 className="size-4 animate-spin" /> : 'Connect Elder'}
+                  </Button>
+                </div>
+              </div>
+            </form>
+          </BorderBeam>
+        </div>
+      )}
+
       {!patientAlreadyHasCaregiver && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 mb-8">
-          {/* Left: Enter Care Code to Pair */}
           <div className="lg:col-span-6 h-full">
-            <BorderBeam size="md" colorVariant="ocean" strength={0.7} theme="light">
-              <div className="glass-panel-strong rounded-2xl p-5 sm:p-6 border-2 border-electric-blue/40 flex flex-col justify-between h-full">
+            <BorderBeam size="md" colorVariant="ocean" strength={0.5} theme="light">
+              <div className="glass-panel-strong rounded-2xl p-5 sm:p-6 border border-electric-blue/30 flex flex-col justify-between h-full">
                 <div>
                   <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
-                      <span className="material-symbols-outlined text-electric-blue text-xl" style={{ fontVariationSettings: "'FILL' 1" }}>
-                        sports_esports
-                      </span>
-                      <h3 className="text-[17px] font-bold text-deep-navy">
-                        {isCaregiver ? 'connect your patients you want to care' : 'connect your caregiver'}
-                      </h3>
-                    </div>
+                    <h3 className="text-[17px] font-bold text-deep-navy">
+                      {isCaregiver ? 'Pair with App User via Care Code' : 'Connect Your Caregiver'}
+                    </h3>
                     <span className="text-[11px] font-bold tracking-wider uppercase text-secondary bg-secondary/10 px-2 py-0.5 rounded-full">
                       Instant Pairing
                     </span>
                   </div>
                   <p className="text-[13px] text-on-surface-variant mb-4 leading-relaxed">
                     {isCaregiver
-                      ? 'Have a Care Code from a patient? Enter it below to link in 10 seconds:'
-                      : 'Have a Care Code from your caregiver? Enter it below to connect your caregiver in 10 seconds:'}
+                      ? 'If your patient created a CareDesk web account, enter their Care Code below:'
+                      : 'Have a Care Code from your caregiver? Enter it below to connect in 10 seconds:'}
                   </p>
 
                   <div className="space-y-3">
-                    <div className="relative">
-                      <input
-                        type="text"
-                        value={acceptCode}
-                        onChange={(e) => setAcceptCode(e.target.value.toUpperCase())}
-                        onKeyDown={(e) => e.key === 'Enter' && handleAcceptCode()}
-                        placeholder="e.g. CARE-782"
-                        className="w-full text-center tracking-[0.2em] font-mono font-bold text-[18px] sm:text-[20px] rounded-xl bg-white/80 border-2 border-outline-variant/60 focus:border-secondary px-4 py-3 text-deep-navy outline-none uppercase shadow-inner"
-                      />
-                    </div>
+                    <input
+                      type="text"
+                      value={acceptCode}
+                      onChange={(e) => setAcceptCode(e.target.value.toUpperCase())}
+                      onKeyDown={(e) => e.key === 'Enter' && handleAcceptCode()}
+                      placeholder="e.g. CARE-782"
+                      className="w-full text-center tracking-[0.2em] font-mono font-bold text-[18px] sm:text-[20px] rounded-xl bg-white/80 border-2 border-outline-variant/60 focus:border-secondary px-4 py-3 text-deep-navy outline-none uppercase shadow-inner"
+                    />
                     <Button
                       onClick={handleAcceptCode}
                       disabled={accepting || !acceptCode.trim()}
@@ -389,9 +487,8 @@ function FamilyContent() {
             </BorderBeam>
           </div>
 
-          {/* Right: Active / Generated Care Code Display */}
           <div className="lg:col-span-6 h-full">
-            <BorderBeam size="md" colorVariant="ocean" strength={0.7} theme="light">
+            <BorderBeam size="md" colorVariant="ocean" strength={0.5} theme="light">
               <div className="glass-panel rounded-2xl p-5 sm:p-6 border border-white flex flex-col justify-between h-full">
                 <div>
                   <div className="flex items-center justify-between mb-3">
@@ -405,7 +502,7 @@ function FamilyContent() {
                   </div>
                   <p className="text-[13px] text-on-surface-variant mb-4 leading-relaxed">
                     {isCaregiver
-                      ? 'Share this code with the patients you want to care for:'
+                      ? 'Share this code with patients who prefer using the web app:'
                       : 'Share this code with your caregiver to connect:'}
                   </p>
 
@@ -471,7 +568,6 @@ function FamilyContent() {
         </div>
       )}
 
-      {/* Modal: Invite with Email */}
       {showInviteModal && !patientAlreadyHasCaregiver && (
         <div className="mb-6 glass-panel-strong rounded-2xl p-5 border-2 border-secondary/30 animate-fadeIn">
           <div className="flex items-center justify-between mb-3">
@@ -508,7 +604,6 @@ function FamilyContent() {
         </div>
       ) : (
         <>
-          {/* Notifications */}
           {notifications.length > 0 && (
             <div className="mb-8">
               <h2 className="mb-3 flex items-center gap-2 text-[14px] font-bold text-deep-navy">
@@ -533,18 +628,17 @@ function FamilyContent() {
             </div>
           )}
 
-          {/* Connected Members */}
           <div className="mb-8">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <Users className="size-5 text-secondary" />
                 <h2 className="text-[17px] font-bold text-deep-navy">
                   {isCaregiver
-                    ? `Connected Patients (${acceptedMembers.length})`
+                    ? `Connected Elders & Patients (${acceptedMembers.length})`
                     : `Connected Caregiver (${acceptedMembers.length}/1)`}
                 </h2>
               </div>
-              <span className="text-[12px] text-on-surface-variant">Real-time sync enabled</span>
+              <span className="text-[12px] text-on-surface-variant">Real-time WhatsApp & Web sync</span>
             </div>
 
             {acceptedMembers.length === 0 ? (
@@ -553,22 +647,20 @@ function FamilyContent() {
                   <Users className="size-7" />
                 </div>
                 <h3 className="text-[16px] font-bold text-deep-navy">
-                  {isCaregiver ? 'No Connected Patients Yet' : 'No Caregiver Connected Yet'}
+                  {isCaregiver ? 'No Connected Elders Yet' : 'No Caregiver Connected Yet'}
                 </h3>
                 <p className="mt-1 text-[13px] text-on-surface-variant max-w-md">
                   {isCaregiver
-                    ? 'Use the Care Code above to connect your patients you want to care for.'
+                    ? 'Enter your elder\'s WhatsApp number above to start receiving their medical reports, voice notes, and AI alerts.'
                     : 'Use the Care Code above to connect your caregiver.'}
                 </p>
-                <Button size="sm" onClick={handleGenerateQuickCareCode} className="mt-4 btn-primary-gradient">
-                  Generate Care Code Now
-                </Button>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {acceptedMembers.map((m) => {
                   const targetUserId = m.connected_user_id || (m.owner_id === user?.id ? m.member_id : m.owner_id)
-                  const displayName = m.display_name || (isCaregiver ? 'Patient' : 'Caregiver')
+                  const linkedElder = elders.find((el) => el.elder_id === targetUserId)
+                  const displayName = linkedElder?.name || m.display_name || (isCaregiver ? 'Patient' : 'Caregiver')
                   const initials = displayName
                     .split(' ')
                     .map((p) => p[0])
@@ -580,19 +672,24 @@ function FamilyContent() {
                   return (
                     <div key={m.id} className="glass-panel-strong rounded-2xl p-5 border border-white shadow-sm flex flex-col justify-between">
                       <div>
-                        {/* Member Card Header */}
                         <div className="flex items-start justify-between mb-3">
                           <div className="flex items-center gap-3">
                             <div className="size-11 rounded-full bg-secondary/15 flex items-center justify-center font-bold text-secondary text-sm border border-secondary/20">
                               {initials}
                             </div>
                             <div>
-                              <div className="flex items-center gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
                                 <h4 className="text-[15px] font-bold text-deep-navy">{displayName}</h4>
                                 <span className="size-2 rounded-full bg-emerald-500" title="Connected" />
                                 <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-surface-container border border-outline-variant/30 text-on-surface-variant">
-                                  {isCaregiver ? 'Patient' : 'Caregiver'}
+                                  {m.relation || (isCaregiver ? 'Patient' : 'Caregiver')}
                                 </span>
+                                {linkedElder && (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                    <MessageCircle className="size-3" />
+                                    WhatsApp +{linkedElder.phone_number}
+                                  </span>
+                                )}
                               </div>
                               <p className="text-[12px] text-on-surface-variant">
                                 Linked on {new Date(m.created_at).toLocaleDateString()}
@@ -603,7 +700,7 @@ function FamilyContent() {
                           <Button
                             variant="ghost"
                             size="icon-sm"
-                            onClick={() => handleRemove(m.id)}
+                            onClick={() => handleRemove(m.id, linkedElder?.id)}
                             title={isCaregiver ? 'Disconnect patient' : 'Disconnect caregiver'}
                             className="text-on-surface-variant hover:text-destructive hover:bg-destructive/10"
                           >
@@ -612,10 +709,9 @@ function FamilyContent() {
                         </div>
                       </div>
 
-                      {/* Care Actions */}
                       <div className="pt-3 border-t border-outline-variant/30 flex flex-wrap items-center gap-2">
                         <Link
-                          href={`/dashboard/messages`}
+                          href="/dashboard/messages"
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 transition-colors border border-rose-200"
                         >
                           <Mail className="size-3.5" />
@@ -661,7 +757,6 @@ function FamilyContent() {
             )}
           </div>
 
-          {/* Pending Invitations List */}
           {invites.length > 0 && !patientAlreadyHasCaregiver && (
             <div>
               <h2 className="mb-3 text-[14px] font-bold text-deep-navy">Generated Care Codes ({invites.length})</h2>
