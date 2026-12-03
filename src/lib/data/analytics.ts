@@ -2,6 +2,7 @@ import 'server-only'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminSupabaseClient } from '@/lib/supabase/admin'
 import { generateText } from '@/lib/ai/gemini'
+import { getFamilyMembers } from '@/lib/data/family'
 import type { Tables, Json } from '@/lib/supabase/types'
 
 export async function getAnalytics(): Promise<Tables<'analytics_snapshots'> | null> {
@@ -107,35 +108,20 @@ Reports: ${JSON.stringify(reports || [])}`
 export async function getFamilyAnalytics(): Promise<
   { user_id: string; name: string; data: Json }[]
 > {
+  const members = await getFamilyMembers()
+  const accepted = members.filter((m) => m.status === 'accepted')
+  if (accepted.length === 0) return []
+
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return []
-
-  // RLS returns own snapshot + accepted family members' snapshots.
-  const { data, error } = await supabase
+  const { data: snapshots } = await supabase
     .from('analytics_snapshots')
-    .select('*')
+    .select('user_id, data')
 
-  if (error) throw new Error(`getFamilyAnalytics: ${error.message}`)
-  const others = (data || []).filter((s) => s.user_id !== user.id)
-  if (others.length === 0) return []
+  const snapshotMap = new Map((snapshots || []).map((s) => [s.user_id, s.data]))
 
-  // "family read linked user" policy exposes linked users' rows for names.
-  const { data: users } = await supabase
-    .from('users')
-    .select('id, first_name, last_name, email')
-    .in('id', others.map((s) => s.user_id))
-
-  const nameOf = new Map(
-    (users || []).map((u) => [
-      u.id,
-      [u.first_name, u.last_name].filter(Boolean).join(' ') || u.email || 'Family member',
-    ])
-  )
-
-  return others.map((s) => ({
-    user_id: s.user_id,
-    name: nameOf.get(s.user_id) || 'Family member',
-    data: s.data,
+  return accepted.map((m) => ({
+    user_id: m.connected_user_id,
+    name: m.display_name || 'Connected Elder',
+    data: snapshotMap.get(m.connected_user_id) ?? {},
   }))
 }
