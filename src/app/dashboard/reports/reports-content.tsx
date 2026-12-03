@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect, useCallback, Suspense } from 'react'
 import { Button } from '@/components/ui/button'
 import { useLanguage } from '@/lib/i18n/language-context'
-import { FolderOpen, Upload, Trash2, RefreshCw, FileText, Loader2, Lock, Eye, Users, MessageSquare, Sparkles, User, Heart } from 'lucide-react'
+import { FolderOpen, Upload, Trash2, RefreshCw, FileText, Loader2, Lock, Eye, Users, MessageSquare, Sparkles, User, Heart, MessageCircle, Volume2 } from 'lucide-react'
 import { AiOrb } from '@/components/ai-orb'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -59,6 +59,7 @@ function ReportsContent() {
   const [error, setError] = useState('')
   const [analyzing, setAnalyzing] = useState<string | null>(null)
   const [previewingId, setPreviewingId] = useState<string | null>(null)
+  const [audioUrls, setAudioUrls] = useState<Record<string, string>>({})
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -242,14 +243,18 @@ function ReportsContent() {
     setAnalyzing(null)
   }
 
-  async function handlePreview(id: string) {
+  async function handlePreview(id: string, isAudio?: boolean) {
     setPreviewingId(id)
     setError('')
     try {
       const res = await fetch(`/api/reports/preview?id=${id}`)
       const data = await res.json()
       if (data.url) {
-        window.open(data.url, '_blank')
+        if (isAudio) {
+          setAudioUrls(prev => ({ ...prev, [id]: data.url }))
+        } else {
+          window.open(data.url, '_blank')
+        }
       } else {
         setError(data.error || t('reports.errors.previewFailed'))
       }
@@ -452,83 +457,111 @@ function ReportsContent() {
           </h3>
           <p className="mt-1 text-[14px] text-on-surface-variant text-center max-w-sm">
             {activePatient
-              ? 'Click "Upload Document" to add lab sheets, prescription slips, or clinical PDFs for this patient.'
+              ? isCaregiver
+                ? 'Have your elder send lab report photos, PDFs, or voice notes on WhatsApp—they will appear here automatically.'
+                : 'Click "Upload Document" to add lab sheets, prescription slips, or clinical PDFs for this patient.'
               : t('reports.empty.desc')}
           </p>
         </div>
       ) : (
         <div className="space-y-3">
-          {reports.map((report) => (
-            <div key={report.id} className={`glass-panel rounded-xl p-4 hover:bg-white/60 transition-all duration-200 cursor-pointer border ${report.status === 'failed' ? 'border-destructive/30' : 'border-outline-variant/30'} relative overflow-hidden`}>
-              {report.status === 'failed' && (
-                <div className="absolute top-0 left-0 w-1 h-full bg-destructive"></div>
-              )}
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex min-w-0 items-start gap-3">
-                  <div className="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center shrink-0">
-                    <FileText className="size-5 text-secondary" />
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="truncate text-[16px] font-semibold text-deep-navy">{report.title}</h3>
-                    <p className="text-[12px] text-on-surface-variant">
-                      {new Date(report.created_at).toLocaleDateString()}
-                      <span className={`ml-2 capitalize ${STATUS_STYLES[report.status] || ''}`}>
-                        {report.status === 'ready' ? t('reports.status.analyzed') : report.status}
-                        {(report.status === 'pending' || report.status === 'processing') && (
-                          <Loader2 className="ml-1 inline size-3 animate-spin" />
+          {reports.map((report) => {
+            const isWhatsApp = report.file_path.includes('whatsapp')
+            const isAudio = !!report.mime_type?.startsWith('audio/')
+            const isTextOnly = report.file_path.startsWith('whatsapp/text-')
+            return (
+              <div key={report.id} className={`glass-panel rounded-xl p-4 hover:bg-white/60 transition-all duration-200 cursor-pointer border ${report.status === 'failed' ? 'border-destructive/30' : 'border-outline-variant/30'} relative overflow-hidden`}>
+                {report.status === 'failed' && (
+                  <div className="absolute top-0 left-0 w-1 h-full bg-destructive"></div>
+                )}
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <div className="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center shrink-0">
+                      <FileText className="size-5 text-secondary" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="truncate text-[16px] font-semibold text-deep-navy">{report.title}</h3>
+                        {isWhatsApp && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold">
+                            <MessageCircle className="size-3" />
+                            WhatsApp
+                          </span>
                         )}
-                      </span>
-                    </p>
-                    {report.ai_summary && (
-                      <div className="mt-2 bg-electric-blue/5 rounded-lg p-2.5 border border-electric-blue/10">
-                        <p className="text-[14px] text-on-surface line-clamp-2">
-                          {report.ai_summary}
-                        </p>
+                        {isAudio && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-secondary/10 text-secondary border border-secondary/20 px-2 py-0.5 text-[10px] font-bold">
+                            <Volume2 className="size-3" />
+                            Voice Note
+                          </span>
+                        )}
                       </div>
-                    )}
+                      <p className="text-[12px] text-on-surface-variant">
+                        {new Date(report.created_at).toLocaleDateString()}
+                        <span className={`ml-2 capitalize ${STATUS_STYLES[report.status] || ''}`}>
+                          {report.status === 'ready' ? t('reports.status.analyzed') : report.status}
+                          {(report.status === 'pending' || report.status === 'processing') && (
+                            <Loader2 className="ml-1 inline size-3 animate-spin" />
+                          )}
+                        </span>
+                      </p>
+                      {report.ai_summary && (
+                        <div className="mt-2 bg-electric-blue/5 rounded-lg p-2.5 border border-electric-blue/10">
+                          <p className="text-[14px] text-on-surface line-clamp-2">
+                            {report.ai_summary}
+                          </p>
+                        </div>
+                      )}
+                      {audioUrls[report.id] && (
+                        <audio controls autoPlay src={audioUrls[report.id]} className="mt-2 w-full max-w-sm h-9" />
+                      )}
+                    </div>
                   </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-1 self-end sm:self-center">
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => handlePreview(report.id)}
-                    disabled={previewingId === report.id}
-                    title={t('reports.viewDocument')}
-                    className="hover:bg-surface-container"
-                  >
-                    {previewingId === report.id ? (
-                      <Loader2 className="size-4 animate-spin text-secondary" />
-                    ) : (
-                      <Eye className="size-4 text-on-surface-variant" />
+                  <div className="flex shrink-0 items-center gap-1 self-end sm:self-center">
+                    {!isTextOnly && (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() => handlePreview(report.id, isAudio)}
+                        disabled={previewingId === report.id}
+                        title={isAudio ? 'Play voice note' : t('reports.viewDocument')}
+                        className="hover:bg-surface-container"
+                      >
+                        {previewingId === report.id ? (
+                          <Loader2 className="size-4 animate-spin text-secondary" />
+                        ) : isAudio ? (
+                          <Volume2 className="size-4 text-secondary" />
+                        ) : (
+                          <Eye className="size-4 text-on-surface-variant" />
+                        )}
+                      </Button>
                     )}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => handleReanalyze(report.id)}
-                    disabled={analyzing === report.id}
-                    title={t('reports.reanalyze')}
-                    className="hover:bg-surface-container"
-                  >
-                    {analyzing === report.id ? (
-                      <Loader2 className="size-4 animate-spin text-secondary" />
-                    ) : (
-                      <RefreshCw className="size-4 text-on-surface-variant" />
-                    )}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => handleDelete(report.id)}
-                    className="hover:bg-destructive/10"
-                  >
-                    <Trash2 className="size-4 text-destructive" />
-                  </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => handleReanalyze(report.id)}
+                      disabled={analyzing === report.id}
+                      title={t('reports.reanalyze')}
+                      className="hover:bg-surface-container"
+                    >
+                      {analyzing === report.id ? (
+                        <Loader2 className="size-4 animate-spin text-secondary" />
+                      ) : (
+                        <RefreshCw className="size-4 text-on-surface-variant" />
+                      )}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => handleDelete(report.id)}
+                      className="hover:bg-destructive/10"
+                    >
+                      <Trash2 className="size-4 text-destructive" />
+                    </Button>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
     </div>
