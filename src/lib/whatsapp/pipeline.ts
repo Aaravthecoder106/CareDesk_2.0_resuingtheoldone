@@ -36,9 +36,15 @@ export interface IngestionContext {
 async function loadElderMedicalContext(
   admin: ReturnType<typeof createAdminSupabaseClient>,
   elderId: string,
-  elderName: string
+  elderName: string,
+  caregiverId: string
 ): Promise<ElderMedicalContext> {
-  const [reportsRes, labsRes, medsRes, condsRes, chatRes] = await Promise.all([
+  const [caregiverRes, reportsRes, labsRes, medsRes, condsRes, chatRes] = await Promise.all([
+    admin
+      .from('users')
+      .select('first_name, last_name, email')
+      .eq('id', caregiverId)
+      .maybeSingle(),
     admin
       .from('reports')
       .select('title, ai_summary, created_at')
@@ -69,13 +75,22 @@ async function loadElderMedicalContext(
       .limit(8),
   ])
 
+  const caregiverName =
+    [caregiverRes.data?.first_name, caregiverRes.data?.last_name].filter(Boolean).join(' ') ||
+    caregiverRes.data?.email ||
+    'Your family caregiver'
+
+  const recentChats = chatRes.data || []
+
   return {
     elderName,
+    caregiverName,
+    isFirstInteraction: recentChats.length === 0,
     recentReports: (reportsRes.data || []).map((r) => `- ${r.title}: ${r.ai_summary || 'No summary'}`),
     recentLabs: (labsRes.data || []).map((l) => `- ${l.test_name}: ${l.value ?? 'N/A'} ${l.unit || ''} (${l.flag || 'normal'})`),
     activeMedications: (medsRes.data || []).map((m) => `- ${m.name} ${m.dose || ''} ${m.frequency || ''}`.trim()),
     conditions: (condsRes.data || []).map((c) => `- ${c.name} (${c.status || 'active'})`),
-    recentConversation: (chatRes.data || []).reverse().map((c) => `${c.role === 'user' ? 'Elder' : 'CareDesk AI'}: ${c.content}`),
+    recentConversation: [...recentChats].reverse().map((c) => `${c.role === 'user' ? 'Elder' : 'CareDesk AI'}: ${c.content}`),
   }
 }
 
@@ -97,8 +112,8 @@ export async function processIncomingWhatsAppMessage(context: IngestionContext):
     logger.warn({ route: 'processIncomingWhatsAppMessage', phone: cleanPhone }, 'Sender phone not linked to any elder')
     const unlinkedNotice =
       'Namaste! This phone number is not linked to an elder profile in CareDesk yet. Please ask your family caregiver to add your phone number in their CareDesk dashboard so we can track your health records and answer your questions.'
-    await sendWhatsAppTextMessage(cleanPhone, unlinkedNotice)
-    return { success: true, status: 'unlinked_phone_notified', elderReplySent: true }
+    const sendRes = await sendWhatsAppTextMessage(cleanPhone, unlinkedNotice)
+    return { success: true, status: 'unlinked_phone_notified', elderReplySent: sendRes.ok }
   }
 
   logger.info({ route: 'processIncomingWhatsAppMessage', elderId: elder.elder_id, caregiverId: elder.caregiver_id, elderName: elder.name }, 'Elder authenticated via phone number')
@@ -133,8 +148,8 @@ export async function processIncomingWhatsAppMessage(context: IngestionContext):
     mediaBuffer = await downloadMetaMediaBinary(meta.url)
   } else {
     const reply = 'Thank you! We received your message. You can send lab report photos, PDFs, voice notes, or text questions anytime.'
-    await sendWhatsAppTextMessage(cleanPhone, reply)
-    return { success: true, status: 'unsupported_type_acknowledged', elderReplySent: true }
+    const sendRes = await sendWhatsAppTextMessage(cleanPhone, reply)
+    return { success: true, status: 'unsupported_type_acknowledged', elderReplySent: sendRes.ok }
   }
 
   if (mediaBuffer) {
@@ -153,7 +168,7 @@ export async function processIncomingWhatsAppMessage(context: IngestionContext):
     }
   }
 
-  const medicalContext = await loadElderMedicalContext(admin, elder.elder_id, elder.name)
+  const medicalContext = await loadElderMedicalContext(admin, elder.elder_id, elder.name, elder.caregiver_id)
 
   let extraction: WhatsAppGeminiExtraction
   try {
@@ -173,7 +188,7 @@ export async function processIncomingWhatsAppMessage(context: IngestionContext):
       medications: [],
       conditions: [],
       symptoms_mentioned: [],
-      elder_reply: 'Aapka sandesh mil gaya hai. Aapke caregiver ko update kar diya gaya hai.',
+      elder_reply: `Namaste ${elder.name}! Your caregiver ${medicalContext.caregiverName} is connected on CareDesk, and your message has been received.`,
     }
   }
 
