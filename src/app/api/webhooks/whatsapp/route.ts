@@ -32,6 +32,28 @@ export async function POST(req: NextRequest) {
     const change = entry?.changes?.[0]
     const value = change?.value
     const messages = value?.messages
+    const statuses = value?.statuses
+
+    if (Array.isArray(statuses) && statuses.length > 0) {
+      for (const st of statuses) {
+        if (st?.status === 'failed' || st?.errors) {
+          logger.error({
+            route: '/api/webhooks/whatsapp:status',
+            status: st.status,
+            recipientId: st.recipient_id,
+            messageId: st.id,
+            errors: st.errors,
+          }, 'Meta WhatsApp message delivery failed')
+        } else {
+          logger.info({
+            route: '/api/webhooks/whatsapp:status',
+            status: st?.status,
+            recipientId: st?.recipient_id,
+            messageId: st?.id,
+          }, 'Meta WhatsApp message status update')
+        }
+      }
+    }
 
     if (!messages || !Array.isArray(messages) || messages.length === 0) {
       return NextResponse.json({ ok: true, status: 'acknowledged_status_or_empty' })
