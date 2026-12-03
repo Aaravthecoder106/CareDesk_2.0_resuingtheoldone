@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import { logger } from '@/lib/logger'
 import type { Tables } from '@/lib/supabase/types'
 import { normalizePhoneNumber, getPhoneLookupVariants } from '@/lib/whatsapp/utils'
+import { sendWhatsAppWelcomeGreeting } from '@/lib/whatsapp/meta-client'
 
 export { normalizePhoneNumber, getPhoneLookupVariants }
 export type ElderRecord = Tables<'elders'>
@@ -83,7 +84,7 @@ export async function provisionAndLinkElderByPhone(params: {
   name: string
   phoneNumber: string
   relation?: string
-}): Promise<{ ok: true; elder: ElderRecord } | { ok: false; error: string }> {
+}): Promise<{ ok: true; elder: ElderRecord; greeting?: { textOk: boolean; templateOk: boolean } } | { ok: false; error: string }> {
   try {
     const admin = createAdminSupabaseClient()
     const cleanPhone = normalizePhoneNumber(params.phoneNumber)
@@ -173,6 +174,23 @@ export async function provisionAndLinkElderByPhone(params: {
       return { ok: false, error: elderErr?.message || 'Failed to save elder phone mapping' }
     }
 
+    const { data: caregiverUser } = await admin
+      .from('users')
+      .select('first_name, last_name, email')
+      .eq('id', params.caregiverId)
+      .maybeSingle()
+
+    const caregiverName =
+      [caregiverUser?.first_name, caregiverUser?.last_name].filter(Boolean).join(' ') ||
+      caregiverUser?.email ||
+      'Your family caregiver'
+
+    const greeting = await sendWhatsAppWelcomeGreeting({
+      recipientPhone: cleanPhone,
+      elderName: trimmedName,
+      caregiverName,
+    }).catch(() => ({ textOk: false, templateOk: false }))
+
     await admin.from('notifications').insert({
       user_id: params.caregiverId,
       type: 'family_confirmed',
@@ -180,7 +198,7 @@ export async function provisionAndLinkElderByPhone(params: {
       body: `${trimmedName} (+${cleanPhone}) is now connected. Any lab reports, prescriptions, voice notes, or questions they send on WhatsApp will appear automatically in your dashboard.`,
     })
 
-    return { ok: true, elder: elderRow }
+    return { ok: true, elder: elderRow, greeting }
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
   }
