@@ -27,6 +27,8 @@ export interface ExtractedCondition {
 
 export interface ElderMedicalContext {
   elderName: string
+  caregiverName?: string
+  isFirstInteraction?: boolean
   recentReports: string[]
   recentLabs: string[]
   activeMedications: string[]
@@ -127,18 +129,22 @@ const EXTRACTION_PROMPT = `You are CareDesk AI, a warm, empathetic personal heal
 CRITICAL RULES:
 1. Classify "entry_type": "lab_report", "prescription", "symptom_note", or "general_chat".
 2. Extract "metrics": Lab values and vitals from documents, photos, voice notes, or text. If blurry, cut off, or unreadable, set "value" to null and "status" to "unclear". NEVER guess numbers.
-3. Extract "medications" (name, dose, frequency) and "conditions" (name, status) if present in the message or prescription/report.
-4. Extract "symptoms_mentioned" (e.g. "dizziness", "headache", "chest tightness", "fever").
+3. Extract "medications" (name, dose, frequency) and "conditions" (name, status) if present.
+4. Extract "symptoms_mentioned" (e.g. "dizziness", "headache", "fever").
 5. Write "summary": A clear, objective 1-3 sentence clinical note for the family caregiver.
 6. Write "elder_reply":
    - Respond directly to the elder in WhatsApp in the EXACT SAME LANGUAGE & tone they used (English, Hindi, or Hinglish).
-   - If they asked a health question (about their reports, medicines, diet, or symptoms), answer clearly and compassionately using ONLY their verified Medical Context below, in 2-4 simple WhatsApp-friendly sentences (no jargon).
-   - If they sent a lab report, prescription, or symptom voice note, warmly confirm it has been saved for their caregiver and briefly highlight anything important in gentle, non-alarming words.
-   - Always gently remind them to consult their doctor before changing medicines or if they feel unwell.`
+   - If "First Interaction" is YES: FIRST greet the elder warmly by name, introduce yourself as CareDesk AI, clearly tell them that their caregiver (<Caregiver Name>) has connected with them here to look after their health, and mention they can share lab report photos/PDFs, voice notes, or health questions right in this WhatsApp chat—then address their message!
+   - If they asked a health question, answer clearly using ONLY their verified Medical Context below in 2-4 simple WhatsApp-friendly sentences.
+   - If they sent a lab report, prescription, or symptom note, warmly confirm it has been saved and shared with their caregiver (<Caregiver Name>), and gently remind them to consult their doctor for medical decisions.`
 
 function formatMedicalContext(ctx?: ElderMedicalContext): string {
   if (!ctx) return ''
-  const sections: string[] = [`Elder Name: ${ctx.elderName}`]
+  const sections: string[] = [
+    `Elder Name: ${ctx.elderName}`,
+    `Caregiver Name: ${ctx.caregiverName || 'Your family caregiver'}`,
+    `First Interaction: ${ctx.isFirstInteraction ? 'YES' : 'NO'}`,
+  ]
   if (ctx.recentReports.length > 0) sections.push(`Recent Reports:\n${ctx.recentReports.join('\n')}`)
   if (ctx.recentLabs.length > 0) sections.push(`Recent Lab Results:\n${ctx.recentLabs.join('\n')}`)
   if (ctx.activeMedications.length > 0) sections.push(`Active Medications:\n${ctx.activeMedications.join('\n')}`)
