@@ -138,3 +138,77 @@ export async function sendWhatsAppTextMessage(
     return { ok: false, error: msg }
   }
 }
+
+export async function sendWhatsAppTemplateMessage(
+  recipientPhone: string,
+  templateName: string = 'hello_world',
+  languageCode: string = 'en_US'
+): Promise<{ ok: boolean; messageId?: string; error?: string }> {
+  const token = process.env.WHATSAPP_ACCESS_TOKEN || env.WHATSAPP_ACCESS_TOKEN
+  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID || env.WHATSAPP_PHONE_NUMBER_ID
+
+  if (!token || token === 'placeholder' || !phoneNumberId || phoneNumberId === 'placeholder') {
+    return { ok: false, error: 'WhatsApp credentials not configured' }
+  }
+
+  const cleanTo = recipientPhone.replace(/\D/g, '')
+  const endpoint = `${META_GRAPH_BASE_URL}/${encodeURIComponent(phoneNumberId)}/messages`
+
+  const payload = {
+    messaging_product: 'whatsapp',
+    to: cleanTo,
+    type: 'template',
+    template: {
+      name: templateName,
+      language: { code: languageCode },
+    },
+  }
+
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        'User-Agent': 'CareDesk-WhatsApp-Client/2.0',
+      },
+      body: JSON.stringify(payload),
+    })
+
+    if (!res.ok) {
+      const errorText = await res.text()
+      logger.error({ route: 'sendWhatsAppTemplateMessage', status: res.status, errorText, to: cleanTo }, 'Meta template send failed')
+      return { ok: false, error: errorText }
+    }
+
+    const data = (await res.json()) as SendWhatsAppMessageResponse
+    const messageId = data.messages?.[0]?.id
+    logger.info({ route: 'sendWhatsAppTemplateMessage', to: cleanTo, templateName, messageId }, 'WhatsApp template delivered to Meta API')
+    return { ok: true, messageId }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    return { ok: false, error: msg }
+  }
+}
+
+export async function sendWhatsAppWelcomeGreeting(params: {
+  recipientPhone: string
+  elderName: string
+  caregiverName: string
+}): Promise<{ textOk: boolean; templateOk: boolean }> {
+  const greetingText =
+    `Namaste ${params.elderName}! Welcome to CareDesk.\n\n` +
+    `${params.caregiverName} has connected as your Caregiver to help look after your health.\n\n` +
+    `You don't need any app or login—just reply here on WhatsApp anytime to:\n` +
+    `- Send photos or PDFs of your lab reports & prescriptions\n` +
+    `- Send voice notes or text about how you are feeling\n` +
+    `- Ask health or medication questions\n\n` +
+    `Reply "Hi" or send your first report to get started!`
+
+  // Send Meta's pre-approved template opener first (guaranteed push notification outside 24h window)
+  // AND send the personalized greeting text (delivers immediately if 24h session is active).
+  const templateRes = await sendWhatsAppTemplateMessage(params.recipientPhone, 'hello_world', 'en_US')
+  const textRes = await sendWhatsAppTextMessage(params.recipientPhone, greetingText)
+
+  return { textOk: textRes.ok, templateOk: templateRes.ok }
+}
