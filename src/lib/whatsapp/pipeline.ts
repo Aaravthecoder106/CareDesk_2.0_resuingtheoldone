@@ -3,7 +3,7 @@ import { createAdminSupabaseClient } from '@/lib/supabase/admin'
 import { logger } from '@/lib/logger'
 import { getElderByPhone } from '@/lib/data/elders'
 import { getMetaMediaMetadata, downloadMetaMediaBinary, sendWhatsAppTextMessage } from './meta-client'
-import { extractWhatsAppContent, type WhatsAppGeminiExtraction } from './gemini-extractor'
+import { extractWhatsAppContent, type ElderMedicalContext, type WhatsAppGeminiExtraction } from './gemini-extractor'
 import { regenerateAnalyticsForUser } from '@/lib/data/analytics'
 import {
   normalizePhoneNumber,
@@ -33,6 +33,52 @@ export interface IngestionContext {
   metadata?: { display_phone_number?: string; phone_number_id?: string }
 }
 
+async function loadElderMedicalContext(
+  admin: ReturnType<typeof createAdminSupabaseClient>,
+  elderId: string,
+  elderName: string
+): Promise<ElderMedicalContext> {
+  const [reportsRes, labsRes, medsRes, condsRes, chatRes] = await Promise.all([
+    admin
+      .from('reports')
+      .select('title, ai_summary, created_at')
+      .eq('patient_id', elderId)
+      .eq('status', 'ready')
+      .order('created_at', { ascending: false })
+      .limit(10),
+    admin
+      .from('lab_results')
+      .select('test_name, value, unit, flag, test_date')
+      .eq('patient_id', elderId)
+      .order('created_at', { ascending: false })
+      .limit(25),
+    admin
+      .from('medications')
+      .select('name, dose, frequency')
+      .eq('patient_id', elderId)
+      .eq('status', 'active'),
+    admin
+      .from('conditions')
+      .select('name, status')
+      .eq('patient_id', elderId),
+    admin
+      .from('chat_messages')
+      .select('role, content')
+      .eq('patient_id', elderId)
+      .order('created_at', { ascending: false })
+      .limit(8),
+  ])
+
+  return {
+    elderName,
+    recentReports: (reportsRes.data || []).map((r) => `- ${r.title}: ${r.ai_summary || 'No summary'}`),
+    recentLabs: (labsRes.data || []).map((l) => `- ${l.test_name}: ${l.value ?? 'N/A'} ${l.unit || ''} (${l.flag || 'normal'})`),
+    activeMedications: (medsRes.data || []).map((m) => `- ${m.name} ${m.dose || ''} ${m.frequency || ''}`.trim()),
+    conditions: (condsRes.data || []).map((c) => `- ${c.name} (${c.status || 'active'})`),
+    recentConversation: (chatRes.data || []).reverse().map((c) => `${c.role === 'user' ? 'Elder' : 'CareDesk AI'}: ${c.content}`),
+  }
+}
+
 export async function processIncomingWhatsAppMessage(context: IngestionContext): Promise<{
   success: boolean
   status: string
@@ -50,7 +96,7 @@ export async function processIncomingWhatsAppMessage(context: IngestionContext):
   if (!elder) {
     logger.warn({ route: 'processIncomingWhatsAppMessage', phone: cleanPhone }, 'Sender phone not linked to any elder')
     const unlinkedNotice =
-      'Namaste! This phone number is not linked to an elder profile in CareDesk yet. Please ask your family caregiver to add your phone number in their CareDesk dashboard so we can track your health records and vitals.'
+      'Namaste! This phone number is not linked to an elder profile in CareDesk yet. Please ask your family caregiver to add your phone number in their CareDesk dashboard so we can track your health records and answer your questions.'
     await sendWhatsAppTextMessage(cleanPhone, unlinkedNotice)
     return { success: true, status: 'unlinked_phone_notified', elderReplySent: true }
   }
@@ -86,7 +132,7 @@ export async function processIncomingWhatsAppMessage(context: IngestionContext):
     fileName = `voicenote-${Date.now()}.ogg`
     mediaBuffer = await downloadMetaMediaBinary(meta.url)
   } else {
-    const reply = 'Thank you! We received your message. For medical tracking, please send lab report photos, PDFs, text, or voice notes.'
+    const reply = 'Thank you! We received your message. You can send lab report photos, PDFs, voice notes, or text questions anytime.'
     await sendWhatsAppTextMessage(cleanPhone, reply)
     return { success: true, status: 'unsupported_type_acknowledged', elderReplySent: true }
   }
@@ -107,37 +153,58 @@ export async function processIncomingWhatsAppMessage(context: IngestionContext):
     }
   }
 
+  const medicalContext = await loadElderMedicalContext(admin, elder.elder_id, elder.name)
+
   let extraction: WhatsAppGeminiExtraction
   try {
-    extraction = await extractWhatsAppContent({ text: textContent, mediaBuffer, mimeType, caption })
+    extraction = await extractWhatsAppContent({
+      text: textContent,
+      mediaBuffer,
+      mimeType,
+      caption,
+      medicalContext,
+    })
   } catch (err) {
     logger.error({ route: 'processIncomingWhatsAppMessage', err: err instanceof Error ? err.message : String(err) }, 'Gemini extraction failed')
     extraction = {
       entry_type: 'general_chat',
       summary: `WhatsApp ${message.type} received from ${elder.name}.`,
       metrics: [],
+      medications: [],
+      conditions: [],
       symptoms_mentioned: [],
       elder_reply: 'Aapka sandesh mil gaya hai. Aapke caregiver ko update kar diya gaya hai.',
     }
   }
 
-  const reportTitle = `WhatsApp ${extraction.entry_type.replace('_', ' ').toUpperCase()} - ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
-  const { data: reportRecord, error: reportInsertErr } = await admin
-    .from('reports')
-    .insert({
-      patient_id: elder.elder_id,
-      title: reportTitle,
-      file_path: storageFilePath || `whatsapp/text-${Date.now()}`,
-      mime_type: mimeType,
-      ai_summary: extraction.summary,
-      status: 'ready',
-    })
-    .select('id')
-    .single()
+  const shouldCreateReport =
+    !!mediaBuffer ||
+    extraction.entry_type === 'lab_report' ||
+    extraction.entry_type === 'prescription' ||
+    extraction.entry_type === 'symptom_note' ||
+    (extraction.metrics && extraction.metrics.length > 0)
 
-  const reportId = reportRecord?.id
-  if (reportInsertErr) {
-    logger.error({ route: 'processIncomingWhatsAppMessage', err: reportInsertErr.message }, 'Error saving report record')
+  let reportId: string | undefined
+
+  if (shouldCreateReport) {
+    const reportTitle = `WhatsApp ${extraction.entry_type.replace('_', ' ').toUpperCase()} - ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
+    const { data: reportRecord, error: reportInsertErr } = await admin
+      .from('reports')
+      .insert({
+        patient_id: elder.elder_id,
+        title: reportTitle,
+        file_path: storageFilePath || `whatsapp/text-${Date.now()}`,
+        mime_type: mimeType,
+        ai_summary: extraction.summary,
+        status: 'ready',
+      })
+      .select('id')
+      .single()
+
+    reportId = reportRecord?.id
+    if (reportInsertErr) {
+      logger.error({ route: 'processIncomingWhatsAppMessage', err: reportInsertErr.message }, 'Error saving report record')
+    }
   }
 
   if (reportId && extraction.metrics && extraction.metrics.length > 0) {
@@ -156,6 +223,44 @@ export async function processIncomingWhatsAppMessage(context: IngestionContext):
     if (labRows.length > 0) {
       const { error: labsErr } = await admin.from('lab_results').insert(labRows)
       if (labsErr) logger.error({ route: 'processIncomingWhatsAppMessage', err: labsErr.message }, 'Error saving lab results')
+    }
+  }
+
+  if (extraction.medications && extraction.medications.length > 0) {
+    const { data: existingMeds } = await admin
+      .from('medications')
+      .select('name')
+      .eq('patient_id', elder.elder_id)
+    const haveMeds = new Set((existingMeds || []).map((m) => m.name.toLowerCase()))
+    const freshMeds = extraction.medications.filter((m) => m.name && !haveMeds.has(m.name.toLowerCase()))
+    if (freshMeds.length > 0) {
+      await admin.from('medications').insert(
+        freshMeds.map((m) => ({
+          patient_id: elder.elder_id,
+          name: m.name.trim(),
+          dose: m.dose || null,
+          frequency: m.frequency || null,
+          status: 'active',
+        }))
+      )
+    }
+  }
+
+  if (extraction.conditions && extraction.conditions.length > 0) {
+    const { data: existingConds } = await admin
+      .from('conditions')
+      .select('name')
+      .eq('patient_id', elder.elder_id)
+    const haveConds = new Set((existingConds || []).map((c) => c.name.toLowerCase()))
+    const freshConds = extraction.conditions.filter((c) => c.name && !haveConds.has(c.name.toLowerCase()))
+    if (freshConds.length > 0) {
+      await admin.from('conditions').insert(
+        freshConds.map((c) => ({
+          patient_id: elder.elder_id,
+          name: c.name.trim(),
+          status: c.status || 'active',
+        }))
+      )
     }
   }
 
@@ -196,9 +301,11 @@ export async function processIncomingWhatsAppMessage(context: IngestionContext):
     })
   }
 
-  await regenerateAnalyticsForUser(elder.elder_id).catch((err) => {
-    logger.warn({ route: 'processIncomingWhatsAppMessage', err: String(err) }, 'Analytics regeneration non-fatal warning')
-  })
+  if (shouldCreateReport || extraction.medications.length > 0 || extraction.conditions.length > 0) {
+    await regenerateAnalyticsForUser(elder.elder_id).catch((err) => {
+      logger.warn({ route: 'processIncomingWhatsAppMessage', err: String(err) }, 'Analytics regeneration non-fatal warning')
+    })
+  }
 
   const userContent = textContent || caption || `[WhatsApp ${extraction.entry_type} upload${fileUrl ? `: ${fileUrl}` : ''}]`
   try {
