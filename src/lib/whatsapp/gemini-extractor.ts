@@ -14,10 +14,32 @@ export interface ExtractedMetric {
   status: MetricStatus
 }
 
+export interface ExtractedMedication {
+  name: string
+  dose: string | null
+  frequency: string | null
+}
+
+export interface ExtractedCondition {
+  name: string
+  status: 'active' | 'resolved' | 'chronic' | null
+}
+
+export interface ElderMedicalContext {
+  elderName: string
+  recentReports: string[]
+  recentLabs: string[]
+  activeMedications: string[]
+  conditions: string[]
+  recentConversation: string[]
+}
+
 export interface WhatsAppGeminiExtraction {
   entry_type: EntryType
   summary: string
   metrics: ExtractedMetric[]
+  medications: ExtractedMedication[]
+  conditions: ExtractedCondition[]
   symptoms_mentioned: string[]
   elder_reply: string
 }
@@ -40,7 +62,7 @@ const EXTRACTION_SCHEMA: ResponseSchema = {
     },
     metrics: {
       type: SchemaType.ARRAY,
-      description: 'Lab biomarkers and vital signs found in the document or message. Set value to null and status to unclear if blurry or unreadable.',
+      description: 'Lab biomarkers and vital signs found. Set value to null and status to unclear if blurry or unreadable.',
       items: {
         type: SchemaType.OBJECT,
         properties: {
@@ -57,33 +79,80 @@ const EXTRACTION_SCHEMA: ResponseSchema = {
         required: ['test_name', 'status'],
       },
     },
+    medications: {
+      type: SchemaType.ARRAY,
+      description: 'Medications mentioned or prescribed',
+      items: {
+        type: SchemaType.OBJECT,
+        properties: {
+          name: { type: SchemaType.STRING },
+          dose: { type: SchemaType.STRING, nullable: true },
+          frequency: { type: SchemaType.STRING, nullable: true },
+        },
+        required: ['name'],
+      },
+    },
+    conditions: {
+      type: SchemaType.ARRAY,
+      description: 'Diagnosed medical conditions mentioned',
+      items: {
+        type: SchemaType.OBJECT,
+        properties: {
+          name: { type: SchemaType.STRING },
+          status: {
+            type: SchemaType.STRING,
+            format: 'enum',
+            enum: ['active', 'resolved', 'chronic'],
+            nullable: true,
+          },
+        },
+        required: ['name'],
+      },
+    },
     symptoms_mentioned: {
       type: SchemaType.ARRAY,
-      description: 'Any clinical or physical symptoms mentioned in the text or voice note',
+      description: 'Physical or clinical symptoms mentioned by the elder',
       items: { type: SchemaType.STRING },
     },
     elder_reply: {
       type: SchemaType.STRING,
-      description: 'Warm, respectful, simple 1-sentence confirmation message sent back to the elder on WhatsApp in the same language they used (English, Hindi, or Hinglish)',
+      description: 'Warm, conversational WhatsApp reply to the elder in their language (English, Hindi, or Hinglish), grounded in their medical records when answering questions.',
     },
   },
-  required: ['entry_type', 'summary', 'metrics', 'symptoms_mentioned', 'elder_reply'],
+  required: ['entry_type', 'summary', 'metrics', 'medications', 'conditions', 'symptoms_mentioned', 'elder_reply'],
 }
 
-const EXTRACTION_PROMPT = `You are CareDesk AI, an expert clinical AI analyzing an incoming WhatsApp message, medical document, photo, or audio voice note from an elderly parent (senior).
+const EXTRACTION_PROMPT = `You are CareDesk AI, a warm, empathetic personal health assistant chatting directly with an elderly parent (senior) on WhatsApp, while keeping their family caregiver informed in the CareDesk dashboard.
 
-CRITICAL EXTRACTION RULES:
-1. Identify entry_type: "lab_report", "prescription", "symptom_note", or "general_chat".
-2. For "metrics": Extract all specific lab biomarkers, vitals, or readings. If blurry, cutoff, or unreadable, set "value" to null and "status" to "unclear". NEVER GUESS OR HALLUCINATE NUMBERS.
-3. For "symptoms_mentioned": List any symptoms explicitly mentioned (e.g. "headache", "dizziness", "fever"). If none, return [].
-4. For "summary": Provide a clear 1-3 sentence summary for the caregiver.
-5. For "elder_reply": Write a warm, polite 1-sentence confirmation in the exact same language the elder used (English, Hindi, or Hinglish).`
+CRITICAL RULES:
+1. Classify "entry_type": "lab_report", "prescription", "symptom_note", or "general_chat".
+2. Extract "metrics": Lab values and vitals from documents, photos, voice notes, or text. If blurry, cut off, or unreadable, set "value" to null and "status" to "unclear". NEVER guess numbers.
+3. Extract "medications" (name, dose, frequency) and "conditions" (name, status) if present in the message or prescription/report.
+4. Extract "symptoms_mentioned" (e.g. "dizziness", "headache", "chest tightness", "fever").
+5. Write "summary": A clear, objective 1-3 sentence clinical note for the family caregiver.
+6. Write "elder_reply":
+   - Respond directly to the elder in WhatsApp in the EXACT SAME LANGUAGE & tone they used (English, Hindi, or Hinglish).
+   - If they asked a health question (about their reports, medicines, diet, or symptoms), answer clearly and compassionately using ONLY their verified Medical Context below, in 2-4 simple WhatsApp-friendly sentences (no jargon).
+   - If they sent a lab report, prescription, or symptom voice note, warmly confirm it has been saved for their caregiver and briefly highlight anything important in gentle, non-alarming words.
+   - Always gently remind them to consult their doctor before changing medicines or if they feel unwell.`
+
+function formatMedicalContext(ctx?: ElderMedicalContext): string {
+  if (!ctx) return ''
+  const sections: string[] = [`Elder Name: ${ctx.elderName}`]
+  if (ctx.recentReports.length > 0) sections.push(`Recent Reports:\n${ctx.recentReports.join('\n')}`)
+  if (ctx.recentLabs.length > 0) sections.push(`Recent Lab Results:\n${ctx.recentLabs.join('\n')}`)
+  if (ctx.activeMedications.length > 0) sections.push(`Active Medications:\n${ctx.activeMedications.join('\n')}`)
+  if (ctx.conditions.length > 0) sections.push(`Conditions:\n${ctx.conditions.join('\n')}`)
+  if (ctx.recentConversation.length > 0) sections.push(`Recent WhatsApp Conversation:\n${ctx.recentConversation.join('\n')}`)
+  return `\n\n--- VERIFIED MEDICAL CONTEXT ---\n${sections.join('\n\n')}\n--------------------------------`
+}
 
 export async function extractWhatsAppContent(input: {
   text?: string
   mediaBuffer?: Buffer
   mimeType?: string
   caption?: string
+  medicalContext?: ElderMedicalContext
 }): Promise<WhatsAppGeminiExtraction> {
   const apiKey = process.env.GEMINI_API_KEY || env.GEMINI_API_KEY
   if (!apiKey || apiKey === 'placeholder') {
@@ -91,7 +160,7 @@ export async function extractWhatsAppContent(input: {
   }
 
   const genAI = new GoogleGenerativeAI(apiKey)
-  const parts: Part[] = [{ text: EXTRACTION_PROMPT }]
+  const parts: Part[] = [{ text: EXTRACTION_PROMPT + formatMedicalContext(input.medicalContext) }]
 
   if (input.mediaBuffer && input.mimeType) {
     parts.push({
@@ -103,11 +172,11 @@ export async function extractWhatsAppContent(input: {
   }
 
   if (input.text) {
-    parts.push({ text: `Elder's message text:\n"""\n${input.text}\n"""` })
+    parts.push({ text: `Elder's WhatsApp message:\n"""\n${input.text}\n"""` })
   }
 
   if (input.caption) {
-    parts.push({ text: `Elder's accompanying photo/document caption:\n"""\n${input.caption}\n"""` })
+    parts.push({ text: `Elder's photo/document caption:\n"""\n${input.caption}\n"""` })
   }
 
   const modelsToTry = [PRIMARY_MODEL, ...FALLBACK_MODELS]
@@ -115,7 +184,7 @@ export async function extractWhatsAppContent(input: {
 
   for (const modelName of modelsToTry) {
     try {
-      logger.info({ route: 'extractWhatsAppContent', model: modelName }, 'Calling Gemini with strict JSON schema at temperature 0.0')
+      logger.info({ route: 'extractWhatsAppContent', model: modelName }, 'Calling Gemini with medical context and JSON schema')
 
       const model = genAI.getGenerativeModel({
         model: modelName,
@@ -128,12 +197,7 @@ export async function extractWhatsAppContent(input: {
 
       const response = await model.generateContent(parts)
       const rawText = response.response.text()
-
-      const cleaned = rawText
-        .replace(/```json\s*/g, '')
-        .replace(/```\s*/g, '')
-        .trim()
-
+      const cleaned = rawText.replace(/```json\s*/g, '').replace(/```\s*/g, '').trim()
       const start = cleaned.indexOf('{')
       const end = cleaned.lastIndexOf('}')
       const jsonStr = start >= 0 && end > start ? cleaned.slice(start, end + 1) : cleaned
@@ -143,6 +207,8 @@ export async function extractWhatsAppContent(input: {
         entry_type: parsed.entry_type || 'general_chat',
         summary: parsed.summary || 'WhatsApp message received from elder.',
         metrics: Array.isArray(parsed.metrics) ? parsed.metrics : [],
+        medications: Array.isArray(parsed.medications) ? parsed.medications : [],
+        conditions: Array.isArray(parsed.conditions) ? parsed.conditions : [],
         symptoms_mentioned: Array.isArray(parsed.symptoms_mentioned) ? parsed.symptoms_mentioned : [],
         elder_reply: parsed.elder_reply || 'Thank you, your message has been received and shared with your caregiver.',
       }
