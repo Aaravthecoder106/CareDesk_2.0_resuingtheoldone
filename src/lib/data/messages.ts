@@ -2,6 +2,7 @@ import 'server-only'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminSupabaseClient } from '@/lib/supabase/admin'
 import { getFamilyMembers } from '@/lib/data/family'
+import { sendWhatsAppTextMessage } from '@/lib/whatsapp/meta-client'
 
 export interface CriticalAttentionAlert {
   id: string
@@ -30,11 +31,6 @@ export interface DirectCareMessage {
   readAt?: string | null
 }
 
-/**
- * Fetch all AI findings needing attention for the current user.
- * If user is a caregiver, includes findings for all connected patients.
- * If user is a patient, includes findings for their own records.
- */
 export async function getCriticalAttentionAlerts(): Promise<CriticalAttentionAlert[]> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -46,7 +42,6 @@ export async function getCriticalAttentionAlerts(): Promise<CriticalAttentionAle
 
   const alerts: CriticalAttentionAlert[] = []
 
-  // 1. Fetch from notifications table (AI generated alerts)
   const { data: notifs } = await admin
     .from('notifications')
     .select('*')
@@ -70,7 +65,6 @@ export async function getCriticalAttentionAlerts(): Promise<CriticalAttentionAle
     }
   }
 
-  // 2. Resolve connected patients if user is a caregiver, or self if patient
   let targetPatientIds: { id: string; name: string }[] = []
 
   if (isCaregiver) {
@@ -88,7 +82,6 @@ export async function getCriticalAttentionAlerts(): Promise<CriticalAttentionAle
     }]
   }
 
-  // 3. For connected patients, query any abnormal/critical lab results directly
   for (const target of targetPatientIds) {
     const { data: abnormalLabs } = await admin
       .from('lab_results')
@@ -104,7 +97,6 @@ export async function getCriticalAttentionAlerts(): Promise<CriticalAttentionAle
         const severity: 'critical' | 'warning' =
           lab.flag?.toLowerCase() === 'critical' ? 'critical' : 'warning'
 
-        // Avoid exact duplicate titles
         const alertTitle = `AI Attention: ${lab.test_name} is ${lab.flag?.toUpperCase()}`
         const alreadyExists = alerts.some((a) => a.title === alertTitle && a.patientId === target.id)
 
@@ -130,9 +122,6 @@ export async function getCriticalAttentionAlerts(): Promise<CriticalAttentionAle
   return alerts.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
 }
 
-/**
- * Fetch direct communication messages between the user and their connected caregiver / patient.
- */
 export async function getDirectCareMessages(): Promise<DirectCareMessage[]> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -146,12 +135,11 @@ export async function getDirectCareMessages(): Promise<DirectCareMessage[]> {
 
   if (acceptedIds.length === 0) return []
 
-  // Fetch notifications of type 'care_message' received by user or sent by user
   const { data: messages } = await admin
     .from('notifications')
     .select('*')
     .in('type', ['care_message', 'patient_note', 'caregiver_note'])
-    .or(`user_id.eq.${user.id},body.ilike.%"recipientId":"${user.id}"%`)
+    .or(`user_id.eq.${user.id},body.ilike.%"recipientId":"${user.id}"%,body.ilike.%"senderId":"${user.id}"%`)
     .order('created_at', { ascending: true })
     .limit(100)
 
@@ -195,9 +183,6 @@ export async function getDirectCareMessages(): Promise<DirectCareMessage[]> {
   return parsedList
 }
 
-/**
- * Send a direct message between connected caregiver and patient.
- */
 export async function sendDirectCareMessage(
   recipientId: string,
   content: string
@@ -206,12 +191,10 @@ export async function sendDirectCareMessage(
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return { ok: false, error: 'Not authenticated' }
-
     if (!content.trim()) return { ok: false, error: 'Message cannot be empty' }
 
     const admin = createAdminSupabaseClient()
 
-    // Verify connection exists
     const { data: link } = await admin
       .from('family_members')
       .select('id, status')
@@ -226,7 +209,6 @@ export async function sendDirectCareMessage(
     const senderRole = (user.user_metadata?.elder_care_role || user.user_metadata?.role || 'caregiver') as 'caregiver' | 'patient'
     const senderName = user.user_metadata?.full_name || (senderRole === 'caregiver' ? 'Caregiver' : 'Patient')
 
-    // Get recipient name
     const { data: recipientUser } = await admin
       .from('users')
       .select('first_name, last_name, email')
@@ -257,6 +239,19 @@ export async function sendDirectCareMessage(
 
     if (error || !inserted) {
       return { ok: false, error: error?.message || 'Failed to send message' }
+    }
+
+    const { data: elderLink } = await admin
+      .from('elders')
+      .select('phone_number')
+      .eq('elder_id', recipientId)
+      .maybeSingle()
+
+    if (elderLink?.phone_number) {
+      await sendWhatsAppTextMessage(
+        elderLink.phone_number,
+        `Message from ${senderName}: ${content.trim()}`
+      ).catch(() => {})
     }
 
     const createdMsg: DirectCareMessage = {
