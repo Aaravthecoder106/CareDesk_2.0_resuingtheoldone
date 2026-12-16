@@ -4,10 +4,9 @@ import { env } from '@/env'
 
 const genAI = new GoogleGenerativeAI(env.GEMINI_API_KEY)
 
-// Primary + fallback verified against this key's quota (gemini-2.0-flash has
-// zero free-tier quota for new keys and always 429s).
-const PRIMARY_MODEL = 'gemini-3-flash-preview'
-const FALLBACK_MODEL = 'gemini-flash-lite-latest'
+const PRIMARY_MODEL = 'gemini-3.5-flash-lite'
+const FALLBACK_MODELS = ['gemini-4-hydrogen', 'gemini-flash-lite-latest']
+const PER_MODEL_TIMEOUT_MS = 20_000
 
 export function getGeminiModel(model: string = PRIMARY_MODEL) {
   return genAI.getGenerativeModel({ model })
@@ -17,22 +16,41 @@ type Part =
   | { text: string }
   | { inlineData: { data: string; mimeType: string } }
 
+async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms)
+      }),
+    ])
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
 /**
- * Generate with the primary model, falling back to the lite model when the
- * primary is rate-limited/overloaded (429/503) or unavailable (404).
+ * Generate with the primary model, falling back across active models with a per-call timeout.
  */
 async function generate(parts: Part[]): Promise<string> {
-  try {
-    const result = await getGeminiModel(PRIMARY_MODEL).generateContent(parts)
-    return result.response.text()
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err)
-    if (/\b(429|503|404)\b|quota|overloaded|high demand/i.test(msg)) {
-      const result = await getGeminiModel(FALLBACK_MODEL).generateContent(parts)
+  const models = [PRIMARY_MODEL, ...FALLBACK_MODELS]
+  let lastError: unknown
+
+  for (const modelName of models) {
+    try {
+      const result = await withTimeout(
+        getGeminiModel(modelName).generateContent(parts),
+        PER_MODEL_TIMEOUT_MS,
+        modelName
+      )
       return result.response.text()
+    } catch (err) {
+      lastError = err
     }
-    throw err
   }
+
+  throw lastError instanceof Error ? lastError : new Error(String(lastError || 'Gemini generation failed'))
 }
 
 export async function generateText(prompt: string): Promise<string> {
@@ -53,9 +71,9 @@ export async function generateTextWithImages(
 }
 
 export async function generateEmbedding(text: string): Promise<number[]> {
-  const model = genAI.getGenerativeModel({ model: 'text-embedding-004' });
-  const result = await model.embedContent(text);
-  return result.embedding.values;
+  const model = genAI.getGenerativeModel({ model: 'gemini-embedding-2' })
+  const result = await model.embedContent(text)
+  return result.embedding.values
 }
 
 /** Strip markdown fences and parse the model's JSON reply. Throws on garbage. */
