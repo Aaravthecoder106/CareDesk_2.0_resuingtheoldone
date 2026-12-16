@@ -20,6 +20,10 @@ export const env = createEnv({
     WHATSAPP_ACCESS_TOKEN: z.string().min(1).default('placeholder'),
     WHATSAPP_PHONE_NUMBER_ID: z.string().min(1).default('placeholder'),
     WHATSAPP_VERIFY_TOKEN: z.string().min(1).default('placeholder'),
+    OPENWA_BASE_URL: z.string().min(1).default('placeholder'),
+    OPENWA_API_KEY: z.string().min(1).default('placeholder'),
+    OPENWA_SESSION_ID: z.string().min(1).default('placeholder'),
+    OPENWA_WEBHOOK_SECRET: z.string().min(1).default('placeholder'),
   },
 
   /*
@@ -49,6 +53,10 @@ export const env = createEnv({
     WHATSAPP_ACCESS_TOKEN: process.env.WHATSAPP_ACCESS_TOKEN,
     WHATSAPP_PHONE_NUMBER_ID: process.env.WHATSAPP_PHONE_NUMBER_ID,
     WHATSAPP_VERIFY_TOKEN: process.env.WHATSAPP_VERIFY_TOKEN,
+    OPENWA_BASE_URL: process.env.OPENWA_BASE_URL,
+    OPENWA_API_KEY: process.env.OPENWA_API_KEY,
+    OPENWA_SESSION_ID: process.env.OPENWA_SESSION_ID,
+    OPENWA_WEBHOOK_SECRET: process.env.OPENWA_WEBHOOK_SECRET,
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
   },
