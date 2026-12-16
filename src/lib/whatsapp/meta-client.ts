@@ -1,6 +1,7 @@
 import 'server-only'
 import { env } from '@/env'
 import { logger } from '@/lib/logger'
+import { isOpenWAConfigured, sendOpenWATextMessage } from './openwa-client'
 
 const META_GRAPH_VERSION = 'v21.0'
 const META_GRAPH_BASE_URL = `https://graph.facebook.com/${META_GRAPH_VERSION}`
@@ -82,6 +83,10 @@ export async function sendWhatsAppTextMessage(
   recipientPhone: string,
   messageText: string
 ): Promise<{ ok: boolean; messageId?: string; error?: string }> {
+  if (isOpenWAConfigured()) {
+    return sendOpenWATextMessage(recipientPhone, messageText)
+  }
+
   const token = process.env.WHATSAPP_ACCESS_TOKEN || env.WHATSAPP_ACCESS_TOKEN
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID || env.WHATSAPP_PHONE_NUMBER_ID
 
@@ -205,8 +210,11 @@ export async function sendWhatsAppWelcomeGreeting(params: {
     `- Ask health or medication questions\n\n` +
     `Reply "Hi" or send your first report to get started!`
 
-  // Send Meta's pre-approved template opener first (guaranteed push notification outside 24h window)
-  // AND send the personalized greeting text (delivers immediately if 24h session is active).
+  if (isOpenWAConfigured()) {
+    const res = await sendOpenWATextMessage(params.recipientPhone, greetingText)
+    return { textOk: res.ok, templateOk: res.ok }
+  }
+
   const templateRes = await sendWhatsAppTemplateMessage(params.recipientPhone, 'hello_world', 'en_US')
   const textRes = await sendWhatsAppTextMessage(params.recipientPhone, greetingText)
 
