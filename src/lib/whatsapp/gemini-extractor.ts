@@ -1,5 +1,4 @@
 import 'server-only'
-import { GoogleGenerativeAI, SchemaType, type Part, type ResponseSchema } from '@google/generative-ai'
 import { env } from '@/env'
 import { logger } from '@/lib/logger'
 
@@ -46,35 +45,34 @@ export interface WhatsAppGeminiExtraction {
   elder_reply: string
 }
 
-const PRIMARY_MODEL = 'gemini-2.5-flash'
-const FALLBACK_MODELS = ['gemini-1.5-flash', 'gemini-3-flash-preview', 'gemini-flash-lite-latest']
+const PRIMARY_MODEL = 'gemini-3.5-flash-lite'
+const FALLBACK_MODELS = ['gemini-4-hydrogen', 'gemini-flash-lite-latest']
+const PER_MODEL_TIMEOUT_MS = 18_000
 
-const EXTRACTION_SCHEMA: ResponseSchema = {
-  type: SchemaType.OBJECT,
+const EXTRACTION_SCHEMA = {
+  type: 'OBJECT',
   properties: {
     entry_type: {
-      type: SchemaType.STRING,
-      format: 'enum',
+      type: 'STRING',
       enum: ['lab_report', 'prescription', 'symptom_note', 'general_chat'],
       description: 'Categorization of the message, document, or audio',
     },
     summary: {
-      type: SchemaType.STRING,
+      type: 'STRING',
       description: 'Concise plain-English clinical summary for the family caregiver',
     },
     metrics: {
-      type: SchemaType.ARRAY,
+      type: 'ARRAY',
       description: 'Lab biomarkers and vital signs found. Set value to null and status to unclear if blurry or unreadable.',
       items: {
-        type: SchemaType.OBJECT,
+        type: 'OBJECT',
         properties: {
-          test_name: { type: SchemaType.STRING },
-          value: { type: SchemaType.NUMBER, nullable: true },
-          unit: { type: SchemaType.STRING, nullable: true },
-          reference_range: { type: SchemaType.STRING, nullable: true },
+          test_name: { type: 'STRING' },
+          value: { type: 'NUMBER', nullable: true },
+          unit: { type: 'STRING', nullable: true },
+          reference_range: { type: 'STRING', nullable: true },
           status: {
-            type: SchemaType.STRING,
-            format: 'enum',
+            type: 'STRING',
             enum: ['normal', 'high', 'low', 'unclear'],
           },
         },
@@ -82,28 +80,27 @@ const EXTRACTION_SCHEMA: ResponseSchema = {
       },
     },
     medications: {
-      type: SchemaType.ARRAY,
+      type: 'ARRAY',
       description: 'Medications mentioned or prescribed',
       items: {
-        type: SchemaType.OBJECT,
+        type: 'OBJECT',
         properties: {
-          name: { type: SchemaType.STRING },
-          dose: { type: SchemaType.STRING, nullable: true },
-          frequency: { type: SchemaType.STRING, nullable: true },
+          name: { type: 'STRING' },
+          dose: { type: 'STRING', nullable: true },
+          frequency: { type: 'STRING', nullable: true },
         },
         required: ['name'],
       },
     },
     conditions: {
-      type: SchemaType.ARRAY,
+      type: 'ARRAY',
       description: 'Diagnosed medical conditions mentioned',
       items: {
-        type: SchemaType.OBJECT,
+        type: 'OBJECT',
         properties: {
-          name: { type: SchemaType.STRING },
+          name: { type: 'STRING' },
           status: {
-            type: SchemaType.STRING,
-            format: 'enum',
+            type: 'STRING',
             enum: ['active', 'resolved', 'chronic'],
             nullable: true,
           },
@@ -112,12 +109,12 @@ const EXTRACTION_SCHEMA: ResponseSchema = {
       },
     },
     symptoms_mentioned: {
-      type: SchemaType.ARRAY,
+      type: 'ARRAY',
       description: 'Physical or clinical symptoms mentioned by the elder',
-      items: { type: SchemaType.STRING },
+      items: { type: 'STRING' },
     },
     elder_reply: {
-      type: SchemaType.STRING,
+      type: 'STRING',
       description: 'Warm, conversational WhatsApp reply to the elder in their language (English, Hindi, or Hinglish), grounded in their medical records when answering questions.',
     },
   },
@@ -153,6 +150,10 @@ function formatMedicalContext(ctx?: ElderMedicalContext): string {
   return `\n\n--- VERIFIED MEDICAL CONTEXT ---\n${sections.join('\n\n')}\n--------------------------------`
 }
 
+type GeminiRestPart =
+  | { text: string }
+  | { inlineData: { data: string; mimeType: string } }
+
 export async function extractWhatsAppContent(input: {
   text?: string
   mediaBuffer?: Buffer
@@ -165,8 +166,7 @@ export async function extractWhatsAppContent(input: {
     throw new Error('GEMINI_API_KEY is not configured')
   }
 
-  const genAI = new GoogleGenerativeAI(apiKey)
-  const parts: Part[] = [{ text: EXTRACTION_PROMPT + formatMedicalContext(input.medicalContext) }]
+  const parts: GeminiRestPart[] = [{ text: EXTRACTION_PROMPT + formatMedicalContext(input.medicalContext) }]
 
   if (input.mediaBuffer && input.mimeType) {
     parts.push({
@@ -192,17 +192,51 @@ export async function extractWhatsAppContent(input: {
     try {
       logger.info({ route: 'extractWhatsAppContent', model: modelName }, 'Calling Gemini with medical context and JSON schema')
 
-      const model = genAI.getGenerativeModel({
-        model: modelName,
-        generationConfig: {
-          temperature: 0.0,
-          responseMimeType: 'application/json',
-          responseSchema: EXTRACTION_SCHEMA,
+      const generationConfig: Record<string, unknown> = {
+        responseMimeType: 'application/json',
+        responseSchema: EXTRACTION_SCHEMA,
+      }
+      if (modelName === 'gemini-3.5-flash-lite' || modelName === 'gemini-4-hydrogen') {
+        generationConfig.thinkingConfig = { thinkingLevel: 'LOW' }
+      } else {
+        generationConfig.temperature = 0.0
+      }
+
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
         },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts }],
+          generationConfig,
+        }),
+        signal: AbortSignal.timeout(PER_MODEL_TIMEOUT_MS),
       })
 
-      const response = await model.generateContent(parts)
-      const rawText = response.response.text()
+      if (!res.ok) {
+        const errBody = await res.text().catch(() => '')
+        throw new Error(`Gemini ${modelName} HTTP ${res.status}: ${errBody.slice(0, 400)}`)
+      }
+
+      const data = (await res.json()) as {
+        candidates?: Array<{
+          content?: { parts?: Array<{ text?: string; thought?: boolean }> }
+        }>
+      }
+
+      const candidateParts = data.candidates?.[0]?.content?.parts || []
+      const rawText = candidateParts
+        .filter((p) => typeof p.text === 'string' && !p.thought)
+        .map((p) => p.text)
+        .join('')
+
+      if (!rawText) {
+        throw new Error(`Gemini ${modelName} returned empty text`)
+      }
+
       const cleaned = rawText.replace(/```json\s*/g, '').replace(/```\s*/g, '').trim()
       const start = cleaned.indexOf('{')
       const end = cleaned.lastIndexOf('}')
