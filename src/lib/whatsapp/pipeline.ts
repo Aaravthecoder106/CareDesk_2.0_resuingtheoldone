@@ -3,6 +3,7 @@ import { createAdminSupabaseClient } from '@/lib/supabase/admin'
 import { logger } from '@/lib/logger'
 import { getElderByPhone } from '@/lib/data/elders'
 import { getMetaMediaMetadata, downloadMetaMediaBinary, sendWhatsAppTextMessage } from './meta-client'
+import { downloadOpenWAMedia } from './openwa-client'
 import { extractWhatsAppContent, type ElderMedicalContext, type WhatsAppGeminiExtraction } from './gemini-extractor'
 import { regenerateAnalyticsForUser } from '@/lib/data/analytics'
 import {
@@ -20,10 +21,19 @@ export interface WhatsAppMessagePayload {
   id: string
   timestamp: string
   type: string
+  chatId?: string
+  caption?: string
   text?: { body: string }
   image?: { id: string; mime_type?: string; caption?: string; sha256?: string }
   document?: { id: string; filename?: string; mime_type?: string; caption?: string; sha256?: string }
   audio?: { id: string; mime_type?: string; voice?: boolean }
+  directMedia?: {
+    buffer?: Buffer
+    mimeType: string
+    filename?: string
+    openwaSessionId?: string
+    openwaMessageId?: string
+  }
 }
 
 export interface IngestionContext {
@@ -103,8 +113,9 @@ export async function processIncomingWhatsAppMessage(context: IngestionContext):
 }> {
   const { senderPhone, message } = context
   const cleanPhone = normalizePhoneNumber(senderPhone)
+  const replyTarget = message.chatId || cleanPhone
 
-  logger.info({ route: 'processIncomingWhatsAppMessage', senderPhone: cleanPhone, type: message.type }, 'Starting WhatsApp message processing')
+  logger.info({ route: 'processIncomingWhatsAppMessage', senderPhone: cleanPhone, replyTarget, type: message.type }, 'Starting WhatsApp message processing')
 
   const elder = await getElderByPhone(senderPhone)
 
@@ -112,7 +123,7 @@ export async function processIncomingWhatsAppMessage(context: IngestionContext):
     logger.warn({ route: 'processIncomingWhatsAppMessage', phone: cleanPhone }, 'Sender phone not linked to any elder')
     const unlinkedNotice =
       'Namaste! This phone number is not linked to an elder profile in CareDesk yet. Please ask your family caregiver to add your phone number in their CareDesk dashboard so we can track your health records and answer your questions.'
-    const sendRes = await sendWhatsAppTextMessage(cleanPhone, unlinkedNotice)
+    const sendRes = await sendWhatsAppTextMessage(replyTarget, unlinkedNotice)
     return { success: true, status: 'unlinked_phone_notified', elderReplySent: sendRes.ok }
   }
 
@@ -122,33 +133,50 @@ export async function processIncomingWhatsAppMessage(context: IngestionContext):
   let mediaBuffer: Buffer | undefined
   let mimeType = 'text/plain'
   let fileName = `message-${Date.now()}.txt`
-  let caption = ''
+  let caption = message.caption || ''
   let textContent = ''
   let storageFilePath = ''
   let fileUrl = ''
 
   if (message.type === 'text') {
     textContent = message.text?.body || ''
+  } else if (message.directMedia && ['image', 'document', 'audio', 'voice'].includes(message.type)) {
+    mimeType = message.directMedia.mimeType
+    const ext = mimeType.includes('pdf') ? 'pdf' : mimeType.includes('png') ? 'png' : mimeType.includes('jpeg') ? 'jpg' : mimeType.includes('ogg') ? 'ogg' : 'bin'
+    fileName = message.directMedia.filename || `${message.type}-${Date.now()}.${ext}`
+    if (message.directMedia.buffer) {
+      mediaBuffer = message.directMedia.buffer
+    } else if (message.directMedia.openwaSessionId && message.directMedia.openwaMessageId) {
+      const downloaded = await downloadOpenWAMedia(
+        message.directMedia.openwaSessionId,
+        message.chatId || message.from,
+        message.directMedia.openwaMessageId
+      )
+      mediaBuffer = downloaded.buffer
+      if (downloaded.contentType && downloaded.contentType !== 'application/octet-stream') {
+        mimeType = downloaded.contentType
+      }
+    }
   } else if (message.type === 'image' && message.image?.id) {
     const meta = await getMetaMediaMetadata(message.image.id)
     mimeType = meta.mime_type || message.image.mime_type || 'image/jpeg'
-    caption = message.image.caption || ''
+    caption = message.image.caption || caption
     fileName = `photo-${Date.now()}.jpg`
     mediaBuffer = await downloadMetaMediaBinary(meta.url)
   } else if (message.type === 'document' && message.document?.id) {
     const meta = await getMetaMediaMetadata(message.document.id)
     mimeType = meta.mime_type || message.document.mime_type || 'application/pdf'
-    caption = message.document.caption || ''
+    caption = message.document.caption || caption
     fileName = message.document.filename || `report-${Date.now()}.pdf`
     mediaBuffer = await downloadMetaMediaBinary(meta.url)
-  } else if (message.type === 'audio' && message.audio?.id) {
+  } else if ((message.type === 'audio' || message.type === 'voice') && message.audio?.id) {
     const meta = await getMetaMediaMetadata(message.audio.id)
     mimeType = meta.mime_type || message.audio.mime_type || 'audio/ogg'
     fileName = `voicenote-${Date.now()}.ogg`
     mediaBuffer = await downloadMetaMediaBinary(meta.url)
   } else {
     const reply = 'Thank you! We received your message. You can send lab report photos, PDFs, voice notes, or text questions anytime.'
-    const sendRes = await sendWhatsAppTextMessage(cleanPhone, reply)
+    const sendRes = await sendWhatsAppTextMessage(replyTarget, reply)
     return { success: true, status: 'unsupported_type_acknowledged', elderReplySent: sendRes.ok }
   }
 
@@ -332,11 +360,12 @@ export async function processIncomingWhatsAppMessage(context: IngestionContext):
     logger.warn({ route: 'processIncomingWhatsAppMessage', err: String(chatErr) }, 'Chat message recording non-fatal error')
   }
 
-  const sendRes = await sendWhatsAppTextMessage(cleanPhone, extraction.elder_reply)
+  const sendRes = await sendWhatsAppTextMessage(replyTarget, extraction.elder_reply)
 
   logger.info({
     route: 'processIncomingWhatsAppMessage',
     cleanPhone,
+    replyTarget,
     elderReply: extraction.elder_reply,
     sendOk: sendRes.ok,
     reportId,
