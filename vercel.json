@@ -27,8 +27,18 @@
     "src/app/api/webhooks/twilio/route.ts": {
       "maxDuration": 60,
       "memory": 1024
+    },
+    "src/app/api/cron/daily-checkins/route.ts": {
+      "maxDuration": 60,
+      "memory": 1024
     }
   },
+  "crons": [
+    {
+      "path": "/api/cron/daily-checkins",
+      "schedule": "0 3 * * *"
+    }
+  ],
   "headers": [
     {
       "source": "/api/(.*)",
