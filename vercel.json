@@ -23,6 +23,10 @@
     "src/app/api/webhooks/openwa/route.ts": {
       "maxDuration": 60,
       "memory": 1024
+    },
+    "src/app/api/webhooks/twilio/route.ts": {
+      "maxDuration": 60,
+      "memory": 1024
     }
   },
   "headers": [
