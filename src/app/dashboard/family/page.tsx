@@ -31,6 +31,7 @@ import {
   AlertTriangle,
   ChevronDown,
   ChevronUp,
+  Sparkles,
 } from 'lucide-react'
 import { AiOrb } from '@/components/ai-orb'
 import Link from 'next/link'
@@ -981,4 +982,4 @@ export default function FamilyPage() {
       <FamilyContent />
     </Suspense>
   )
-              }
+      }
