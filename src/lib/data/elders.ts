@@ -3,7 +3,7 @@ import crypto from 'crypto'
 import { createAdminSupabaseClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { logger } from '@/lib/logger'
-import type { Tables } from '@/lib/supabase/types'
+import type { Tables, TablesUpdate } from '@/lib/supabase/types'
 import { normalizePhoneNumber, getPhoneLookupVariants } from '@/lib/whatsapp/utils'
 import {
   buildConsentInviteMessage,
@@ -421,7 +421,7 @@ export async function updateElderSettings(params: {
 }): Promise<{ ok: true; elder: ElderRecord } | { ok: false; error: string }> {
   try {
     const admin = createAdminSupabaseClient()
-    const patch: Record<string, unknown> = { updated_at: new Date().toISOString() }
+    const patch: TablesUpdate<'elders'> = { updated_at: new Date().toISOString() }
     if (params.name !== undefined) patch.name = params.name.trim()
     if (params.relation !== undefined) patch.relationship = params.relation.trim()
     if (params.dailyCheckinEnabled !== undefined) patch.daily_checkin_enabled = params.dailyCheckinEnabled
@@ -608,4 +608,4 @@ export async function unlinkElderForCaregiver(caregiverId: string, elderRecordId
       .eq('member_id', elder.elder_id)
   }
   return !error
-        }
+    }
