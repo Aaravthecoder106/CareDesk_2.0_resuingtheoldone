@@ -24,6 +24,9 @@ export const env = createEnv({
     OPENWA_API_KEY: z.string().min(1).default('placeholder'),
     OPENWA_SESSION_ID: z.string().min(1).default('placeholder'),
     OPENWA_WEBHOOK_SECRET: z.string().min(1).default('placeholder'),
+    TWILIO_ACCOUNT_SID: z.string().min(1).default('placeholder'),
+    TWILIO_AUTH_TOKEN: z.string().min(1).default('placeholder'),
+    TWILIO_WHATSAPP_FROM: z.string().min(1).default('placeholder'),
   },
 
   /*
@@ -57,6 +60,9 @@ export const env = createEnv({
     OPENWA_API_KEY: process.env.OPENWA_API_KEY,
     OPENWA_SESSION_ID: process.env.OPENWA_SESSION_ID,
     OPENWA_WEBHOOK_SECRET: process.env.OPENWA_WEBHOOK_SECRET,
+    TWILIO_ACCOUNT_SID: process.env.TWILIO_ACCOUNT_SID,
+    TWILIO_AUTH_TOKEN: process.env.TWILIO_AUTH_TOKEN,
+    TWILIO_WHATSAPP_FROM: process.env.TWILIO_WHATSAPP_FROM,
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
   },
