@@ -1,7 +1,7 @@
 import 'server-only'
 import { createAdminSupabaseClient } from '@/lib/supabase/admin'
 import { logger } from '@/lib/logger'
-import { getElderByPhone } from '@/lib/data/elders'
+import { getElderByPhone, handleElderConsentResponse, recordWhatsAppActivity } from '@/lib/data/elders'
 import { getMetaMediaMetadata, downloadMetaMediaBinary, sendWhatsAppTextMessage } from './meta-client'
 import { downloadOpenWAMedia } from './openwa-client'
 import { extractWhatsAppContent, type ElderMedicalContext, type WhatsAppGeminiExtraction } from './gemini-extractor'
@@ -24,6 +24,12 @@ export interface WhatsAppMessagePayload {
   chatId?: string
   caption?: string
   text?: { body: string }
+  button?: { payload?: string; text?: string }
+  interactive?: {
+    type?: string
+    button_reply?: { id?: string; title?: string }
+    list_reply?: { id?: string; title?: string }
+  }
   image?: { id: string; mime_type?: string; caption?: string; sha256?: string }
   document?: { id: string; filename?: string; mime_type?: string; caption?: string; sha256?: string }
   audio?: { id: string; mime_type?: string; voice?: boolean }
@@ -42,6 +48,42 @@ export interface IngestionContext {
   contactName?: string
   metadata?: { display_phone_number?: string; phone_number_id?: string }
   skipOutboundSend?: boolean
+}
+
+function extractConsentSignalText(message: WhatsAppMessagePayload): string {
+  return (
+    message.interactive?.button_reply?.id ||
+    message.interactive?.button_reply?.title ||
+    message.interactive?.list_reply?.id ||
+    message.interactive?.list_reply?.title ||
+    message.button?.payload ||
+    message.button?.text ||
+    message.text?.body ||
+    message.caption ||
+    ''
+  ).trim()
+}
+
+function parseConsentDecision(raw: string): 'yes' | 'no' | null {
+  const cleaned = raw.trim().toLowerCase()
+  if (!cleaned) return null
+  if (
+    ['consent_yes', 'yes', 'y', 'haan', 'han', 'ha', 'ji', 'ok', 'okay', 'accept', 'connect', 'yes, connect', 'yes connect', '👍'].includes(
+      cleaned
+    ) ||
+    /^yes\b/i.test(cleaned)
+  ) {
+    return 'yes'
+  }
+  if (
+    ['consent_no', 'no', 'n', 'nahi', 'na', 'nope', 'decline', 'reject', 'stop', 'no, decline', 'no decline', '👎'].includes(
+      cleaned
+    ) ||
+    /^no\b/i.test(cleaned)
+  ) {
+    return 'no'
+  }
+  return null
 }
 
 async function loadElderMedicalContext(
@@ -123,16 +165,131 @@ export async function processIncomingWhatsAppMessage(context: IngestionContext):
 
   if (!elder) {
     logger.warn({ route: 'processIncomingWhatsAppMessage', phone: cleanPhone }, 'Sender phone not linked to any elder')
-    const unlinkedNotice = 'Namaste! This phone number is not linked to an elder profile in CareDesk yet. Please ask your family caregiver to add your phone number in their CareDesk dashboard so we can track your health records and answer your questions.'
+    const unlinkedNotice =
+      'Namaste! This phone number is not linked to an elder profile in CareDesk yet. Please ask your family caregiver to add your phone number in their CareDesk dashboard so we can send you a connection request.'
     const sendRes = context.skipOutboundSend
       ? { ok: true }
       : await sendWhatsAppTextMessage(replyTarget, unlinkedNotice)
     return { success: true, status: 'unlinked_phone_notified', elderReplySent: sendRes.ok, elderReply: unlinkedNotice }
   }
 
-  logger.info({ route: 'processIncomingWhatsAppMessage', elderId: elder.elder_id, caregiverId: elder.caregiver_id, elderName: elder.name }, 'Elder authenticated via phone number')
+  logger.info(
+    {
+      route: 'processIncomingWhatsAppMessage',
+      elderId: elder.elder_id,
+      caregiverId: elder.caregiver_id,
+      elderName: elder.name,
+      consentStatus: elder.consent_status,
+    },
+    'Elder matched via phone number'
+  )
 
   const admin = createAdminSupabaseClient()
+  const signalText = extractConsentSignalText(message)
+  const decision = parseConsentDecision(signalText)
+
+  // Fetch caregiver name once for consent messages
+  const { data: caregiverRow } = await admin
+    .from('users')
+    .select('first_name, last_name, email')
+    .eq('id', elder.caregiver_id)
+    .maybeSingle()
+
+  const caregiverName =
+    [caregiverRow?.first_name, caregiverRow?.last_name].filter(Boolean).join(' ') ||
+    caregiverRow?.email ||
+    'your family caregiver'
+
+  // Handle interactive Yes/No WhatsApp consent gate
+  if (elder.consent_status === 'pending' || (elder.consent_status === 'declined' && decision === 'yes')) {
+    if (decision === 'yes') {
+      const acceptedReply =
+        `Namaste ${elder.name}! Thank you for confirming.\n\n` +
+        `You are now connected with ${caregiverName} on CareDesk. You can send photos or PDFs of lab reports, prescriptions, voice notes, or ask health questions right here anytime. CareDesk AI will also check in with you daily!`
+
+      await handleElderConsentResponse({
+        elder,
+        accepted: true,
+        rawReply: signalText || 'YES',
+        replyMessage: acceptedReply,
+      })
+
+      const sendRes = context.skipOutboundSend
+        ? { ok: true }
+        : await sendWhatsAppTextMessage(replyTarget, acceptedReply)
+
+      return {
+        success: true,
+        status: 'consent_accepted',
+        elderReplySent: sendRes.ok,
+        elderReply: acceptedReply,
+      }
+    }
+
+    if (decision === 'no') {
+      const declinedReply =
+        `Understood, ${elder.name}. We have declined the connection request from ${caregiverName} and will not save any messages from this number.`
+
+      await handleElderConsentResponse({
+        elder,
+        accepted: false,
+        rawReply: signalText || 'NO',
+        replyMessage: declinedReply,
+      })
+
+      const sendRes = context.skipOutboundSend
+        ? { ok: true }
+        : await sendWhatsAppTextMessage(replyTarget, declinedReply)
+
+      return {
+        success: true,
+        status: 'consent_declined',
+        elderReplySent: sendRes.ok,
+        elderReply: declinedReply,
+      }
+    }
+
+    const promptReply =
+      `Namaste ${elder.name}! ${caregiverName} wants to connect with you on CareDesk to help track your health reports and daily check-ins.\n\n` +
+      `Please reply *YES* to connect or *NO* to decline before sending reports.`
+
+    await admin
+      .from('elders')
+      .update({ last_inbound_at: new Date().toISOString() })
+      .eq('id', elder.id)
+
+    const sendRes = context.skipOutboundSend
+      ? { ok: true }
+      : await sendWhatsAppTextMessage(replyTarget, promptReply)
+
+    return {
+      success: true,
+      status: 'consent_prompt_resent',
+      elderReplySent: sendRes.ok,
+      elderReply: promptReply,
+    }
+  }
+
+  if (elder.consent_status === 'declined') {
+    const declinedNotice =
+      `Hi ${elder.name}, your CareDesk connection is currently paused because you previously declined the request. Reply *YES* anytime to connect with ${caregiverName}, or ask them to resend an invitation.`
+    const sendRes = context.skipOutboundSend
+      ? { ok: true }
+      : await sendWhatsAppTextMessage(replyTarget, declinedNotice)
+    return {
+      success: true,
+      status: 'consent_declined_blocked',
+      elderReplySent: sendRes.ok,
+      elderReply: declinedNotice,
+    }
+  }
+
+  // Update last inbound timestamp for accepted elders
+  await admin
+    .from('elders')
+    .update({ last_inbound_at: new Date().toISOString() })
+    .eq('id', elder.id)
+
   let mediaBuffer: Buffer | undefined
   let mimeType = 'text/plain'
   let fileName = `message-${Date.now()}.txt`
@@ -141,8 +298,8 @@ export async function processIncomingWhatsAppMessage(context: IngestionContext):
   let storageFilePath = ''
   let fileUrl = ''
 
-  if (message.type === 'text') {
-    textContent = message.text?.body || ''
+  if (message.type === 'text' || message.type === 'button' || message.type === 'interactive') {
+    textContent = signalText
   } else if (message.directMedia && ['image', 'document', 'audio', 'voice'].includes(message.type)) {
     mimeType = message.directMedia.mimeType
     const ext = mimeType.includes('pdf') ? 'pdf' : mimeType.includes('png') ? 'png' : mimeType.includes('jpeg') ? 'jpg' : mimeType.includes('ogg') ? 'ogg' : 'bin'
@@ -368,6 +525,26 @@ export async function processIncomingWhatsAppMessage(context: IngestionContext):
   const sendRes = context.skipOutboundSend
     ? { ok: true }
     : await sendWhatsAppTextMessage(replyTarget, extraction.elder_reply)
+
+  await recordWhatsAppActivity({
+    elderRecordId: elder.id,
+    elderId: elder.elder_id,
+    caregiverId: elder.caregiver_id,
+    direction: 'inbound',
+    kind: shouldCreateReport ? 'report_ingest' : 'ai_reply',
+    body: userContent,
+    status: 'received',
+  })
+
+  await recordWhatsAppActivity({
+    elderRecordId: elder.id,
+    elderId: elder.elder_id,
+    caregiverId: elder.caregiver_id,
+    direction: 'outbound',
+    kind: 'ai_reply',
+    body: extraction.elder_reply,
+    status: sendRes.ok || context.skipOutboundSend ? 'sent' : 'failed',
+  })
 
   logger.info({
     route: 'processIncomingWhatsAppMessage',
