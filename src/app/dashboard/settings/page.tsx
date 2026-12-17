@@ -101,12 +101,13 @@ export default function SettingsPage() {
             <p className="text-sm text-muted-foreground">
               Manage elder WhatsApp connections, consent status, and per-elder daily proactive AI check-in schedules from the Elders page.
             </p>
-            <Button asChild size="sm" variant="outline" className="shrink-0">
-              <Link href="/dashboard/family" className="flex items-center gap-1.5">
-                Configure Elders
-                <ArrowRight className="size-3.5" />
-              </Link>
-            </Button>
+            <Link
+              href="/dashboard/family"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-outline-variant/60 bg-background px-3 py-1.5 text-xs font-semibold hover:bg-surface-container shrink-0"
+            >
+              Configure Elders
+              <ArrowRight className="size-3.5" />
+            </Link>
           </CardContent>
         </Card>
 
