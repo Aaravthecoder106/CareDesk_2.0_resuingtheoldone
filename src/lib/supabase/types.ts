@@ -58,6 +58,16 @@ export type Database = {
           caregiver_id: string;
           name: string;
           phone_number: string;
+          relationship: string | null;
+          consent_status: string;
+          consent_requested_at: string;
+          consent_responded_at: string | null;
+          consent_error: string | null;
+          daily_checkin_enabled: boolean;
+          daily_checkin_time: string;
+          timezone: string;
+          last_checkin_sent_at: string | null;
+          last_inbound_at: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -67,6 +77,16 @@ export type Database = {
           caregiver_id: string;
           name: string;
           phone_number: string;
+          relationship?: string | null;
+          consent_status?: string;
+          consent_requested_at?: string;
+          consent_responded_at?: string | null;
+          consent_error?: string | null;
+          daily_checkin_enabled?: boolean;
+          daily_checkin_time?: string;
+          timezone?: string;
+          last_checkin_sent_at?: string | null;
+          last_inbound_at?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -76,6 +96,16 @@ export type Database = {
           caregiver_id?: string;
           name?: string;
           phone_number?: string;
+          relationship?: string | null;
+          consent_status?: string;
+          consent_requested_at?: string;
+          consent_responded_at?: string | null;
+          consent_error?: string | null;
+          daily_checkin_enabled?: boolean;
+          daily_checkin_time?: string;
+          timezone?: string;
+          last_checkin_sent_at?: string | null;
+          last_inbound_at?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -93,6 +123,51 @@ export type Database = {
             referencedColumns: ["id"];
           }
         ];
+      };
+      whatsapp_activity_logs: {
+        Row: {
+          id: string;
+          elder_record_id: string | null;
+          elder_id: string | null;
+          caregiver_id: string;
+          direction: string;
+          kind: string;
+          body: string;
+          provider: string | null;
+          provider_message_id: string | null;
+          status: string;
+          error_message: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          elder_record_id?: string | null;
+          elder_id?: string | null;
+          caregiver_id: string;
+          direction: string;
+          kind: string;
+          body: string;
+          provider?: string | null;
+          provider_message_id?: string | null;
+          status?: string;
+          error_message?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          elder_record_id?: string | null;
+          elder_id?: string | null;
+          caregiver_id?: string;
+          direction?: string;
+          kind?: string;
+          body?: string;
+          provider?: string | null;
+          provider_message_id?: string | null;
+          status?: string;
+          error_message?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
       };
       patients: {
         Row: {

@@ -1,10 +1,11 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import Link from 'next/link'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { useLanguage } from '@/lib/i18n/language-context'
-import { Shield, Lock, Unlock, Loader2, Trash2, Sparkles } from 'lucide-react'
+import { Shield, Lock, Unlock, Loader2, Trash2, Sparkles, BellRing, ArrowRight } from 'lucide-react'
 import { AiOrb } from '@/components/ai-orb'
 
 export default function SettingsPage() {
@@ -88,25 +89,47 @@ export default function SettingsPage() {
       </div>
 
       <div className="space-y-6">
+        {/* WhatsApp & Daily AI Check-ins */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <BellRing className="size-4 text-emerald-600" />
+              <CardTitle className="text-sm font-medium">WhatsApp &amp; Daily AI Check-ins</CardTitle>
+            </div>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-muted-foreground">
+              Manage elder WhatsApp connections, consent status, and per-elder daily proactive AI check-in schedules from the Elders page.
+            </p>
+            <Link
+              href="/dashboard/family"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-outline-variant/60 bg-background px-3 py-1.5 text-xs font-semibold hover:bg-surface-container shrink-0"
+            >
+              Configure Elders
+              <ArrowRight className="size-3.5" />
+            </Link>
+          </CardContent>
+        </Card>
+
         {/* Subscription & Billing */}
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
               <Sparkles className="size-4 text-secondary" />
-              <CardTitle className="text-sm font-medium">Plan & Access</CardTitle>
+              <CardTitle className="text-sm font-medium">Plan &amp; Access</CardTitle>
             </div>
           </CardHeader>
           <CardContent>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[15px] font-semibold text-deep-navy">CareDesk Pro & Family</span>
+                  <span className="text-[15px] font-semibold text-deep-navy">CareDesk Pro &amp; Family</span>
                   <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">
-                    100% Free & Unlimited
+                    100% Free &amp; Unlimited
                   </span>
                 </div>
                 <p className="text-[13px] text-on-surface-variant mt-1">
-                  All features are fully unlocked: unlimited AI health chat, report analysis, biomarker tracking, and family member profiles with zero paywalls.
+                  All features are fully unlocked: unlimited WhatsApp elder profiles, AI health chat, report analysis, biomarker tracking, and daily check-ins.
                 </p>
               </div>
             </div>
@@ -131,7 +154,13 @@ export default function SettingsPage() {
                 <p className="text-sm text-muted-foreground">
                   {t('settings.libraryPassword.protected')}
                 </p>
-                <Button variant="destructive" size="sm" onClick={handleRemovePassword} disabled={actionLoading} className="w-full sm:w-auto">
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={handleRemovePassword}
+                  disabled={actionLoading}
+                  className="w-full sm:w-auto"
+                >
                   {actionLoading ? <Loader2 className="mr-2 size-3 animate-spin" /> : <Trash2 className="mr-2 size-3" />}
                   {t('settings.libraryPassword.remove')}
                 </Button>
@@ -168,7 +197,6 @@ export default function SettingsPage() {
             </p>
           </CardContent>
         </Card>
-
       </div>
     </div>
   )

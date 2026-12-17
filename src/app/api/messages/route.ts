@@ -5,7 +5,9 @@ import {
   getDirectCareMessages,
   sendDirectCareMessage,
 } from '@/lib/data/messages'
+import { getEldersForCaregiver, getWhatsAppActivityForCaregiver } from '@/lib/data/elders'
 import { getFamilyMembers } from '@/lib/data/family'
+import { getActiveWhatsAppProvider } from '@/lib/whatsapp/meta-client'
 import { apiError } from '@/lib/api-helpers'
 import { logger } from '@/lib/logger'
 
@@ -15,10 +17,12 @@ export async function GET() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return apiError('Unauthorized', 401)
 
-    const [alerts, messages, connected] = await Promise.all([
+    const [alerts, messages, connected, elders, whatsappLogs] = await Promise.all([
       getCriticalAttentionAlerts(),
       getDirectCareMessages(),
       getFamilyMembers(),
+      getEldersForCaregiver(user.id),
+      getWhatsAppActivityForCaregiver(user.id),
     ])
 
     const acceptedPartners = connected.filter((m) => m.status === 'accepted')
@@ -29,6 +33,9 @@ export async function GET() {
       criticalAlerts: alerts,
       directMessages: messages,
       connectedPartners: acceptedPartners,
+      elders,
+      whatsappLogs,
+      activeProvider: getActiveWhatsAppProvider(),
     })
   } catch (err) {
     logger.error({
@@ -57,7 +64,12 @@ export async function POST(req: NextRequest) {
       return apiError(result.error, 400)
     }
 
-    return NextResponse.json({ ok: true, message: result.message })
+    return NextResponse.json({
+      ok: true,
+      message: result.message,
+      whatsappDelivered: result.whatsappDelivered,
+      whatsappError: result.whatsappError,
+    })
   } catch (err) {
     logger.error({
       route: '/api/messages:POST',

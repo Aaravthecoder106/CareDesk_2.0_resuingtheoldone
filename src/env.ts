@@ -27,6 +27,9 @@ export const env = createEnv({
     TWILIO_ACCOUNT_SID: z.string().min(1).default('placeholder'),
     TWILIO_AUTH_TOKEN: z.string().min(1).default('placeholder'),
     TWILIO_WHATSAPP_FROM: z.string().min(1).default('placeholder'),
+    TWILIO_CONSENT_CONTENT_SID: z.string().min(1).default('placeholder'),
+    TWILIO_CHECKIN_CONTENT_SID: z.string().min(1).default('placeholder'),
+    CRON_SECRET: z.string().min(1).default('placeholder'),
   },
 
   /*
@@ -63,6 +66,9 @@ export const env = createEnv({
     TWILIO_ACCOUNT_SID: process.env.TWILIO_ACCOUNT_SID,
     TWILIO_AUTH_TOKEN: process.env.TWILIO_AUTH_TOKEN,
     TWILIO_WHATSAPP_FROM: process.env.TWILIO_WHATSAPP_FROM,
+    TWILIO_CONSENT_CONTENT_SID: process.env.TWILIO_CONSENT_CONTENT_SID,
+    TWILIO_CHECKIN_CONTENT_SID: process.env.TWILIO_CHECKIN_CONTENT_SID,
+    CRON_SECRET: process.env.CRON_SECRET,
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
   },

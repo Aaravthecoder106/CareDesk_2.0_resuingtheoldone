@@ -14,7 +14,6 @@ import {
   BarChart3,
   Users,
   Settings,
-  Sparkles,
   Menu,
   X,
   Mail,
@@ -32,14 +31,19 @@ export function MobileNav() {
     setPendingHref(null)
   }, [pathname])
 
-  const isCaregiver = user?.role === 'caregiver' || user?.user_metadata?.elder_care_role === 'caregiver'
+  const isCaregiver =
+    user?.role === 'caregiver' ||
+    user?.user_metadata?.elder_care_role === 'caregiver' ||
+    (!user?.role && !user?.user_metadata?.elder_care_role)
 
   const navItems = isCaregiver
     ? [
         { href: '/dashboard', label: t('nav.dashboard'), icon: LayoutDashboard },
-        { href: '/dashboard/family', label: 'Patients', icon: Users },
+        { href: '/dashboard/family', label: 'Elders (WhatsApp)', icon: Users },
+        { href: '/dashboard/reports', label: 'Reports & Voice', icon: FolderOpen },
+        { href: '/dashboard/chat', label: 'AI Consult', icon: MessageSquare },
         { href: '/dashboard/analytics', label: 'Medical Stats', icon: BarChart3 },
-        { href: '/dashboard/messages', label: t('nav.messages'), icon: Mail },
+        { href: '/dashboard/messages', label: 'WhatsApp Feed', icon: Mail },
         { href: '/dashboard/settings', label: t('nav.settings'), icon: Settings },
       ]
     : [
@@ -64,6 +68,7 @@ export function MobileNav() {
           <button
             onClick={() => setIsOpen(!isOpen)}
             className="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-surface-container transition-colors"
+            aria-label="Toggle navigation menu"
           >
             {isOpen ? <X className="size-5" /> : <Menu className="size-5" />}
           </button>

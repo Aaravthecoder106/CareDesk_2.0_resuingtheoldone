@@ -79,7 +79,9 @@ export async function POST(req: NextRequest) {
       return twimlEmpty()
     }
 
-    const textBody = (params.Body || '').trim()
+    const buttonPayload = (params.ButtonPayload || '').trim()
+    const buttonText = (params.ButtonText || '').trim()
+    const textBody = (buttonPayload || buttonText || params.Body || '').trim()
     const profileName = params.ProfileName || undefined
     const numMedia = Number.parseInt(params.NumMedia || '0', 10) || 0
     const mediaUrl = params.MediaUrl0 || ''
@@ -101,7 +103,9 @@ export async function POST(req: NextRequest) {
           : mediaMime.startsWith('audio/')
             ? 'audio'
             : 'document'
-        : 'text'
+        : buttonPayload || buttonText
+          ? 'button'
+          : 'text'
 
     logger.info({
       route: '/api/webhooks/twilio:POST',
@@ -146,6 +150,7 @@ export async function POST(req: NextRequest) {
         type: msgType,
         caption: numMedia > 0 ? textBody : undefined,
         text: msgType === 'text' ? { body: textBody } : undefined,
+        button: msgType === 'button' ? { payload: buttonPayload || undefined, text: buttonText || textBody } : undefined,
         directMedia,
       }
 

@@ -7,7 +7,9 @@ function getTwilioConfig() {
   const accountSid = (process.env.TWILIO_ACCOUNT_SID || env.TWILIO_ACCOUNT_SID || '').trim()
   const authToken = (process.env.TWILIO_AUTH_TOKEN || env.TWILIO_AUTH_TOKEN || '').trim()
   const whatsappFrom = (process.env.TWILIO_WHATSAPP_FROM || env.TWILIO_WHATSAPP_FROM || '').trim()
-  return { accountSid, authToken, whatsappFrom }
+  const consentContentSid = (process.env.TWILIO_CONSENT_CONTENT_SID || env.TWILIO_CONSENT_CONTENT_SID || '').trim()
+  const checkinContentSid = (process.env.TWILIO_CHECKIN_CONTENT_SID || env.TWILIO_CHECKIN_CONTENT_SID || '').trim()
+  return { accountSid, authToken, whatsappFrom, consentContentSid, checkinContentSid }
 }
 
 export function isTwilioConfigured(): boolean {
@@ -20,6 +22,14 @@ export function isTwilioConfigured(): boolean {
       whatsappFrom &&
       whatsappFrom !== 'placeholder'
   )
+}
+
+export function getTwilioTemplateSids() {
+  const { consentContentSid, checkinContentSid } = getTwilioConfig()
+  return {
+    consentContentSid: consentContentSid && consentContentSid !== 'placeholder' ? consentContentSid : undefined,
+    checkinContentSid: checkinContentSid && checkinContentSid !== 'placeholder' ? checkinContentSid : undefined,
+  }
 }
 
 export function toTwilioWhatsAppAddress(phoneOrAddress: string): string {
@@ -69,11 +79,15 @@ export function verifyTwilioSignature(
 
 export async function sendTwilioWhatsAppMessage(
   recipientPhone: string,
-  messageText: string
-): Promise<{ ok: boolean; messageId?: string; error?: string }> {
+  messageText: string,
+  options?: {
+    contentSid?: string
+    contentVariables?: Record<string, string>
+  }
+): Promise<{ ok: boolean; messageId?: string; error?: string; errorCode?: string }> {
   const { accountSid, authToken, whatsappFrom } = getTwilioConfig()
   if (!isTwilioConfigured()) {
-    return { ok: false, error: 'Twilio WhatsApp credentials are not configured' }
+    return { ok: false, error: 'Twilio WhatsApp credentials are not configured', errorCode: 'NOT_CONFIGURED' }
   }
 
   const endpoint = `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(accountSid)}/Messages.json`
@@ -81,15 +95,28 @@ export async function sendTwilioWhatsAppMessage(
   const toAddress = toTwilioWhatsAppAddress(recipientPhone)
   const safeBody = messageText.length > 1580 ? `${messageText.slice(0, 1577)}...` : messageText
 
-  logger.info({ route: 'sendTwilioWhatsAppMessage', fromAddress, toAddress }, 'Sending WhatsApp message via Twilio')
+  logger.info(
+    { route: 'sendTwilioWhatsAppMessage', fromAddress, toAddress, hasContentSid: !!options?.contentSid },
+    'Sending WhatsApp message via Twilio'
+  )
 
   try {
     const authHeader = `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString('base64')}`
-    const form = new URLSearchParams({
+    const formParams: Record<string, string> = {
       From: fromAddress,
       To: toAddress,
-      Body: safeBody,
-    })
+    }
+
+    if (options?.contentSid && options.contentSid !== 'placeholder') {
+      formParams.ContentSid = options.contentSid
+      if (options.contentVariables) {
+        formParams.ContentVariables = JSON.stringify(options.contentVariables)
+      }
+    } else {
+      formParams.Body = safeBody
+    }
+
+    const form = new URLSearchParams(formParams)
 
     const res = await fetch(endpoint, {
       method: 'POST',
@@ -102,8 +129,17 @@ export async function sendTwilioWhatsAppMessage(
 
     if (!res.ok) {
       const errorText = await res.text()
-      logger.error({ route: 'sendTwilioWhatsAppMessage', status: res.status, errorText, toAddress }, 'Twilio message send failed')
-      return { ok: false, error: errorText }
+      let errorCode: string | undefined
+      let parsedMsg = errorText
+      try {
+        const parsed = JSON.parse(errorText) as { code?: number | string; message?: string }
+        if (parsed.code !== undefined) errorCode = String(parsed.code)
+        if (parsed.message) parsedMsg = parsed.message
+      } catch {
+        // Keep raw error text
+      }
+      logger.error({ route: 'sendTwilioWhatsAppMessage', status: res.status, errorCode, errorText, toAddress }, 'Twilio message send failed')
+      return { ok: false, error: parsedMsg, errorCode }
     }
 
     const data = (await res.json()) as { sid?: string; status?: string }
