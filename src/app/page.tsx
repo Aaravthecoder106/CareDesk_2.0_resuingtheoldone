@@ -13,15 +13,15 @@ import {
   Loader2,
   FileText,
   Shield,
-  Heart,
-  User,
   ArrowRight,
   Sparkles,
   CheckCircle2,
   Activity,
-  Ticket,
   MessageSquare,
   Users,
+  Phone,
+  BellRing,
+  Mic,
 } from 'lucide-react'
 
 export default function Home() {
@@ -35,6 +35,7 @@ export default function Home() {
   async function handleAnalyzeFile(file: File) {
     setUploading(true)
     setUploadError('')
+
     try {
       const res = await sendAnalyzeRequest(file)
 
@@ -45,11 +46,7 @@ export default function Home() {
       }
 
       const text = await res.text()
-      let data: {
-        token?: string | null
-        inline?: boolean
-        error?: string
-      } = {}
+      let data: { token?: string | null; inline?: boolean; error?: string } = {}
       try {
         data = text ? JSON.parse(text) : {}
       } catch {
@@ -93,21 +90,30 @@ export default function Home() {
         <div className="flex justify-between items-center px-4 sm:px-6 md:px-16 py-3 sm:py-4 max-w-[1440px] mx-auto">
           <div className="flex items-center gap-3">
             <Logo size="md" />
-            <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary text-white tracking-wide uppercase">
-              Connected Care
+            <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-600 text-white tracking-wide uppercase">
+              WhatsApp-First
             </span>
           </div>
 
           {/* Desktop nav links */}
           <div className="hidden md:flex space-x-6 lg:space-x-8 text-[15px]">
-            <a className="text-on-surface-variant hover:text-secondary transition-colors px-3 py-2 rounded-lg font-medium" href="#for-caregivers">
+            <a
+              className="text-on-surface-variant hover:text-secondary transition-colors px-3 py-2 rounded-lg font-medium"
+              href="#how-it-works"
+            >
+              How It Works
+            </a>
+            <a
+              className="text-on-surface-variant hover:text-secondary transition-colors px-3 py-2 rounded-lg font-medium"
+              href="#for-caregivers"
+            >
               For Caregivers
             </a>
-            <a className="text-on-surface-variant hover:text-secondary transition-colors px-3 py-2 rounded-lg font-medium" href="#how-it-works">
-              Game-Style Pairing
-            </a>
-            <a className="text-on-surface-variant hover:text-secondary transition-colors px-3 py-2 rounded-lg font-medium" href="#features">
-              Health Intelligence
+            <a
+              className="text-on-surface-variant hover:text-secondary transition-colors px-3 py-2 rounded-lg font-medium"
+              href="#for-caregivers"
+            >
+              Daily AI Check-ins
             </a>
           </div>
 
@@ -120,6 +126,7 @@ export default function Home() {
             >
               {menuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
             </button>
+
             <Show when="signed-out">
               <Link
                 href="/sign-in"
@@ -128,10 +135,10 @@ export default function Home() {
                 Sign In
               </Link>
               <Link
-                href="/sign-up"
+                href="/sign-up?role=caregiver"
                 className="btn-primary-gradient px-4 sm:px-6 py-2 rounded-full font-bold text-[13px] sm:text-[14px] active:scale-95 transition-transform duration-200"
               >
-                Get Started Free
+                Start Free
               </Link>
             </Show>
             <Show when="signed-in">
@@ -149,16 +156,25 @@ export default function Home() {
         {menuOpen && (
           <div className="md:hidden glass-panel-strong border-t border-white/30 px-4 py-3">
             <nav className="space-y-1">
-              <a className="block text-on-surface-variant hover:text-secondary transition-colors px-3 py-2.5 rounded-lg text-[15px] font-medium" href="#for-caregivers" onClick={() => setMenuOpen(false)}>
+              <a
+                className="block text-on-surface-variant hover:text-secondary transition-colors px-3 py-2.5 rounded-lg text-[15px] font-medium"
+                href="#how-it-works"
+                onClick={() => setMenuOpen(false)}
+              >
+                How It Works
+              </a>
+              <a
+                className="block text-on-surface-variant hover:text-secondary transition-colors px-3 py-2.5 rounded-lg text-[15px] font-medium"
+                href="#for-caregivers"
+                onClick={() => setMenuOpen(false)}
+              >
                 For Caregivers
               </a>
-              <a className="block text-on-surface-variant hover:text-secondary transition-colors px-3 py-2.5 rounded-lg text-[15px] font-medium" href="#how-it-works" onClick={() => setMenuOpen(false)}>
-                Game-Style Pairing
-              </a>
-              <a className="block text-on-surface-variant hover:text-secondary transition-colors px-3 py-2.5 rounded-lg text-[15px] font-medium" href="#features" onClick={() => setMenuOpen(false)}>
-                Health Intelligence
-              </a>
-              <Link href="/sign-in" className="block text-secondary font-semibold px-3 py-2.5 text-[15px]" onClick={() => setMenuOpen(false)}>
+              <Link
+                href="/sign-in"
+                className="block text-secondary font-semibold px-3 py-2.5 text-[15px]"
+                onClick={() => setMenuOpen(false)}
+              >
                 Sign In
               </Link>
             </nav>
@@ -170,38 +186,32 @@ export default function Home() {
         {/* Hero Section */}
         <section className="pt-[95px] sm:pt-[115px] pb-12 sm:pb-20 px-4 sm:px-6 md:px-16 max-w-[1440px] mx-auto relative">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center min-h-[50vh] sm:min-h-[70vh]">
-            
             {/* Hero Left Content (7 Cols) */}
             <div className="flex flex-col items-start z-10 lg:col-span-7">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full glass-panel border border-electric-blue/40 mb-4 sm:mb-6 shadow-sm">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full glass-panel border border-emerald-400/50 mb-4 sm:mb-6 shadow-sm">
                 <span className="flex size-2 rounded-full bg-emerald-500 animate-pulse" />
                 <span className="text-[11px] sm:text-[12px] font-bold tracking-[0.08em] uppercase text-deep-navy">
-                  Connected Caregiver & Patient Health Intelligence
+                  Zero App Setup For Elderly Parents
                 </span>
               </div>
 
               <h1 className="text-[30px] leading-[38px] sm:text-[38px] sm:leading-[46px] md:text-[46px] md:leading-[56px] font-extrabold text-deep-navy mb-4 sm:mb-5 tracking-tight">
-                Connected Care For Caregivers & Patients,<br />
-                <span className="gradient-text">Connected & Simplified.</span>
+                Care For Your Parents,<br />
+                <span className="gradient-text">Right From Their WhatsApp.</span>
               </h1>
 
               <p className="text-[15px] sm:text-[17px] leading-[26px] sm:leading-[30px] text-on-surface-variant mb-6 sm:mb-8 max-w-xl">
-                Connect caregivers and patients in 10 seconds via Care Code. Access real-time medical stats, track lab trends, and receive AI critical alerts tailored specifically to patient health.
+                Elders never need to install an app or remember passwords. Enter their WhatsApp number, they tap <strong>YES</strong> to confirm, and CareDesk AI checks in daily while turning their photos, PDFs, and voice notes into your real-time health dashboard.
               </p>
 
-              {/* Dual Role Signup Pathways */}
+              {/* Primary Caregiver CTA + Elder WhatsApp Overview */}
               <Show when="signed-out">
                 <div className="w-full max-w-xl space-y-3 mb-6">
-                  <div className="text-[13px] font-semibold uppercase tracking-wider text-secondary flex items-center gap-1.5">
-                    <Sparkles className="size-4" />
-                    <span>Choose your role to get started:</span>
-                  </div>
-
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    {/* Role 1: Caregiver */}
+                    {/* Caregiver Signup */}
                     <Link
                       href="/sign-up?role=caregiver"
-                      className="group glass-panel rounded-2xl p-4 sm:p-5 border-2 border-secondary/30 hover:border-secondary transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 flex flex-col justify-between bg-gradient-to-br from-white/90 to-surface-container-low/70"
+                      className="group glass-panel rounded-2xl p-4 sm:p-5 border-2 border-secondary/40 hover:border-secondary transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 flex flex-col justify-between bg-gradient-to-br from-white/95 to-surface-container-low/70"
                     >
                       <div>
                         <div className="flex items-center justify-between mb-3">
@@ -209,53 +219,53 @@ export default function Home() {
                             <Shield className="size-5" />
                           </div>
                           <span className="text-[11px] font-bold text-secondary bg-secondary/10 px-2 py-0.5 rounded-full">
-                            For Caregivers
+                            Caregiver Dashboard
                           </span>
                         </div>
                         <h3 className="text-[16px] font-bold text-deep-navy group-hover:text-secondary transition-colors">
-                          I am a Caregiver
+                          Start as a Caregiver
                         </h3>
                         <p className="text-[13px] text-on-surface-variant mt-1 leading-snug">
-                          Caring for connected patients. Track vitals, medications & receive critical AI attention alerts.
+                          Link elders via WhatsApp number, configure daily AI check-ins & monitor critical biomarker alerts.
                         </p>
                       </div>
                       <div className="mt-4 flex items-center gap-1.5 text-[13px] font-semibold text-secondary">
-                        <span>Join as Caregiver</span>
+                        <span>Create Caregiver Account</span>
                         <ArrowRight className="size-4 group-hover:translate-x-1 transition-transform" />
                       </div>
                     </Link>
 
-                    {/* Role 2: Patient */}
-                    <Link
-                      href="/sign-up?role=patient"
-                      className="group glass-panel rounded-2xl p-4 sm:p-5 border-2 border-outline-variant/40 hover:border-deep-navy transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 flex flex-col justify-between bg-gradient-to-br from-white/90 to-surface-container-low/70"
+                    {/* Elder WhatsApp Experience Card */}
+                    <a
+                      href="#how-it-works"
+                      className="group glass-panel rounded-2xl p-4 sm:p-5 border-2 border-emerald-200/80 hover:border-emerald-400 transition-all duration-300 flex flex-col justify-between bg-gradient-to-br from-emerald-50/70 to-white/90"
                     >
                       <div>
                         <div className="flex items-center justify-between mb-3">
-                          <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-deep-navy group-hover:scale-110 transition-transform">
-                            <User className="size-5" />
+                          <div className="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-700">
+                            <Phone className="size-5" />
                           </div>
-                          <span className="text-[11px] font-bold text-deep-navy bg-primary/10 px-2 py-0.5 rounded-full">
-                            For Patients
+                          <span className="text-[11px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
+                            For Elders
                           </span>
                         </div>
-                        <h3 className="text-[16px] font-bold text-deep-navy group-hover:text-primary transition-colors">
-                          I am a Patient
+                        <h3 className="text-[16px] font-bold text-deep-navy">
+                          Parents Use WhatsApp Only
                         </h3>
                         <p className="text-[13px] text-on-surface-variant mt-1 leading-snug">
-                          Managing my own health & vitals. Scan lab reports and connect with your caregiver.
+                          They reply YES once on WhatsApp, then send report photos, PDFs, or voice notes in Hindi, Hinglish, or English.
                         </p>
                       </div>
-                      <div className="mt-4 flex items-center gap-1.5 text-[13px] font-semibold text-deep-navy">
-                        <span>Join as Patient</span>
+                      <div className="mt-4 flex items-center gap-1.5 text-[13px] font-semibold text-emerald-800">
+                        <span>See 3-step flow</span>
                         <ArrowRight className="size-4 group-hover:translate-x-1 transition-transform" />
                       </div>
-                    </Link>
+                    </a>
                   </div>
                 </div>
 
                 {/* Instant Quick Dropzone for Immediate Lab / Rx Testing */}
-                <div className="w-full max-w-xl pt-2">
+                <div className="w-full max-w-xl pt-1">
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -283,10 +293,10 @@ export default function Home() {
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-[13px] font-semibold text-deep-navy truncate">
-                        {uploading ? 'AI is reading report… (10s)' : 'Or test instant report scanning without account'}
+                        {uploading ? 'AI is reading report… (10s)' : 'Try instant AI lab scanning right now'}
                       </p>
                       <p className="text-[12px] text-on-surface-variant truncate">
-                        Drop any blood test or prescription PDF/JPG for an instant AI preview
+                        Drop any blood test or prescription PDF/JPG for a free instant preview
                       </p>
                     </div>
                     <span className="hidden sm:inline-block text-[12px] font-bold text-secondary">
@@ -301,120 +311,124 @@ export default function Home() {
 
               <Show when="signed-in">
                 <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 w-full sm:w-auto mt-2">
-                  <Link href="/dashboard" className="btn-primary-gradient text-[15px] sm:text-[16px] px-7 sm:px-9 py-3 sm:py-3.5 rounded-full font-bold flex justify-center items-center gap-2 active:scale-[0.98] transition-transform">
-                    Go to Dashboard
+                  <Link
+                    href="/dashboard"
+                    className="btn-primary-gradient text-[15px] sm:text-[16px] px-7 sm:px-9 py-3 sm:py-3.5 rounded-full font-bold flex justify-center items-center gap-2 active:scale-[0.98] transition-transform"
+                  >
+                    Open Caregiver Dashboard
                     <ArrowRight className="size-5" />
                   </Link>
                 </div>
               </Show>
             </div>
 
-            {/* Hero Right Visual: Connected Care Simulation (5 Cols) */}
+            {/* Hero Right Visual: WhatsApp-First Connected Care Simulation (5 Cols) */}
             <div className="relative w-full lg:col-span-5 mt-4 lg:mt-0 z-0">
-              <div className="absolute inset-0 bg-gradient-to-tr from-secondary/20 via-electric-blue/20 to-primary/10 rounded-[2.5rem] transform rotate-2 blur-2xl opacity-60"></div>
-              
+              <div className="absolute inset-0 bg-gradient-to-tr from-emerald-400/20 via-electric-blue/20 to-secondary/15 rounded-[2.5rem] transform rotate-2 blur-2xl opacity-60"></div>
+
               <BorderBeam size="md" colorVariant="ocean" strength={0.75} theme="light">
                 <div className="relative w-full glass-panel-strong rounded-[2rem] p-5 sm:p-6 border border-white shadow-2xl space-y-4">
-                
-                {/* Game-Style Pairing Beacon */}
-                <div className="flex items-center justify-between pb-3 border-b border-outline-variant/30">
-                  <div className="flex items-center gap-2">
-                    <span className="size-2.5 rounded-full bg-emerald-500 animate-ping" />
-                    <span className="text-[12px] font-bold tracking-wider uppercase text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
-                      Pairing Active
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5 font-mono text-[12px] font-bold text-deep-navy bg-surface-container px-2.5 py-1 rounded-lg border border-outline-variant/40">
-                    <Ticket className="size-3.5 text-secondary" />
-                    <span>CARE-782</span>
-                  </div>
-                </div>
-
-                {/* Connected Patient Identity Card */}
-                <div className="flex items-center gap-3.5 p-3 rounded-2xl bg-surface-container-low border border-white/60">
-                  <div className="size-12 rounded-full bg-secondary/15 flex items-center justify-center text-deep-navy font-bold text-[16px] border border-secondary/20">
-                    MM
-                  </div>
-                  <div className="flex-1 min-w-0">
+                  {/* WhatsApp Connection Beacon */}
+                  <div className="flex items-center justify-between pb-3 border-b border-outline-variant/30">
                     <div className="flex items-center gap-2">
-                      <h4 className="text-[15px] font-bold text-deep-navy truncate">Margaret Miller</h4>
-                      <span className="text-[11px] font-semibold text-secondary bg-secondary/10 px-2 py-0.5 rounded-full">
-                        Patient
+                      <span className="size-2.5 rounded-full bg-emerald-500 animate-ping" />
+                      <span className="text-[12px] font-bold tracking-wider uppercase text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-full">
+                        WhatsApp Confirmed
                       </span>
                     </div>
-                    <p className="text-[12px] text-on-surface-variant flex items-center gap-1.5 mt-0.5">
-                      <Activity className="size-3.5 text-emerald-600" />
-                      <span>Vitals Normal • Last synced 2h ago</span>
-                    </p>
-                  </div>
-                </div>
-
-                {/* Vitals & Biomarkers Quick Matrix */}
-                <div className="grid grid-cols-3 gap-2 text-center">
-                  <div className="p-2.5 rounded-xl bg-white/70 border border-outline-variant/30">
-                    <span className="text-[11px] text-on-surface-variant block">Blood Pressure</span>
-                    <span className="text-[14px] font-bold text-deep-navy">122/80</span>
-                    <span className="text-[10px] text-emerald-700 block font-semibold">Optimal</span>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-white/70 border border-outline-variant/30">
-                    <span className="text-[11px] text-on-surface-variant block">Fasting Glucose</span>
-                    <span className="text-[14px] font-bold text-deep-navy">98 mg/dL</span>
-                    <span className="text-[10px] text-emerald-700 block font-semibold">Normal</span>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-white/70 border border-outline-variant/30">
-                    <span className="text-[11px] text-on-surface-variant block">HbA1c</span>
-                    <span className="text-[14px] font-bold text-deep-navy">5.6%</span>
-                    <span className="text-[10px] text-secondary block font-semibold">Tracked</span>
-                  </div>
-                </div>
-
-                {/* Caregiver AI Health Consult Preview */}
-                <div className="space-y-2.5 pt-1">
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-secondary">
-                    <MessageSquare className="size-3.5" />
-                    <span>Caregiver AI Consultation</span>
-                  </div>
-
-                  {/* Question from caregiver */}
-                  <div className="flex justify-end">
-                    <div className="bg-primary text-white text-[12px] px-3.5 py-2 rounded-2xl rounded-tr-none max-w-[85%] shadow-sm">
-                      Are the patient&apos;s blood pressure medications safe with her new cough syrup?
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-deep-navy bg-surface-container px-2.5 py-1 rounded-lg border border-outline-variant/40">
+                      <BellRing className="size-3.5 text-secondary" />
+                      <span>Daily Check-in • 9:00 AM</span>
                     </div>
                   </div>
 
-                  {/* Answer from AI referencing Margaret's records */}
-                  <div className="flex justify-start">
-                    <div className="glass-panel text-deep-navy text-[12px] px-3.5 py-2.5 rounded-2xl rounded-tl-none max-w-[90%] border border-electric-blue/30 space-y-1">
-                      <div className="flex items-center gap-1 text-[11px] font-bold text-secondary">
-                        <Sparkles className="size-3" />
-                        <span>Referencing Margaret&apos;s Verified Records:</span>
+                  {/* Connected Elder Card */}
+                  <div className="flex items-center gap-3.5 p-3 rounded-2xl bg-surface-container-low border border-white/60">
+                    <div className="size-12 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-900 font-bold text-[16px] border border-emerald-200">
+                      MM
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <h4 className="text-[15px] font-bold text-deep-navy truncate">Margaret Miller</h4>
+                        <span className="text-[11px] font-semibold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
+                          Mother
+                        </span>
                       </div>
-                      <p className="text-on-surface leading-relaxed text-[12px]">
-                        Margaret is on <strong>Lisinopril 10mg</strong>. Avoid cough syrups with pseudoephedrine as it can spike BP. Look for dextromethorphan-only formulations.
+                      <p className="text-[12px] text-on-surface-variant flex items-center gap-1.5 mt-0.5">
+                        <Activity className="size-3.5 text-emerald-600" />
+                        <span>Synced via WhatsApp • 14 mins ago</span>
                       </p>
                     </div>
                   </div>
-                </div>
 
-              </div>
+                  {/* Vitals Matrix */}
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="p-2.5 rounded-xl bg-white/70 border border-outline-variant/30">
+                      <span className="text-[11px] text-on-surface-variant block">Blood Pressure</span>
+                      <span className="text-[14px] font-bold text-deep-navy">122/80</span>
+                      <span className="text-[10px] text-emerald-700 block font-semibold">Optimal</span>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-white/70 border border-outline-variant/30">
+                      <span className="text-[11px] text-on-surface-variant block">Fasting Glucose</span>
+                      <span className="text-[14px] font-bold text-deep-navy">98 mg/dL</span>
+                      <span className="text-[10px] text-emerald-700 block font-semibold">Normal</span>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-white/70 border border-outline-variant/30">
+                      <span className="text-[11px] text-on-surface-variant block">HbA1c</span>
+                      <span className="text-[14px] font-bold text-deep-navy">5.6%</span>
+                      <span className="text-[10px] text-secondary block font-semibold">Tracked</span>
+                    </div>
+                  </div>
+
+                  {/* Proactive AI Check-in + Elder WhatsApp Reply Preview */}
+                  <div className="space-y-2.5 pt-1">
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-secondary">
+                      <MessageSquare className="size-3.5" />
+                      <span>CareDesk AI WhatsApp Check-In</span>
+                    </div>
+
+                    <div className="flex justify-start">
+                      <div className="glass-panel text-deep-navy text-[12px] px-3.5 py-2.5 rounded-2xl rounded-tl-none max-w-[90%] border border-emerald-200/80 space-y-1">
+                        <div className="flex items-center gap-1 text-[11px] font-bold text-emerald-800">
+                          <Sparkles className="size-3" />
+                          <span>CareDesk AI (Texts First at 9:00 AM):</span>
+                        </div>
+                        <p className="text-on-surface leading-relaxed text-[12px]">
+                          Namaste Margaret! Did you take your morning Lisinopril today, and how are you feeling?
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end">
+                      <div className="bg-emerald-700 text-white text-[12px] px-3.5 py-2 rounded-2xl rounded-tr-none max-w-[85%] shadow-sm space-y-1">
+                        <p>Took my medicine! Attached today&apos;s blood test photo.</p>
+                        <span className="block text-[10px] text-emerald-100">
+                          Parsed automatically -> Dashboard updated
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </BorderBeam>
             </div>
-
           </div>
         </section>
 
-        {/* Game-Style Pairing Section */}
-        <section id="how-it-works" className="py-12 sm:py-20 px-4 sm:px-6 md:px-16 bg-surface-container-low/60 border-y border-outline-variant/30">
+        {/* How It Works Section */}
+        <section
+          id="how-it-works"
+          className="py-12 sm:py-20 px-4 sm:px-6 md:px-16 bg-surface-container-low/60 border-y border-outline-variant/30"
+        >
           <div className="max-w-[1440px] mx-auto">
             <div className="text-center max-w-2xl mx-auto mb-12 sm:mb-16">
               <span className="text-[12px] font-bold uppercase tracking-widest text-secondary block mb-2">
-                Fast & Frictionless
+                WhatsApp Consent &amp; Daily Check-Ins
               </span>
               <h2 className="text-[26px] sm:text-[32px] leading-[34px] sm:leading-[42px] font-bold text-deep-navy mb-3">
-                Connect in 10 Seconds Like a Game Invite
+                Connect in 30 Seconds — No App For Parents
               </h2>
               <p className="text-[15px] sm:text-[17px] text-on-surface-variant">
-                No complex paperwork, no bureaucratic authorizations. Patients and caregivers link with a single room code.
+                Your parent only interacts inside WhatsApp. Consent confirmation takes one tap, and CareDesk AI checks in every day.
               </p>
             </div>
 
@@ -424,33 +438,33 @@ export default function Home() {
                 <div className="size-12 rounded-2xl bg-secondary/15 flex items-center justify-center mb-4 text-secondary font-bold text-lg">
                   1
                 </div>
-                <h3 className="text-[18px] font-bold text-deep-navy mb-2">Generate Care Code</h3>
+                <h3 className="text-[18px] font-bold text-deep-navy mb-2">Enter Elder&apos;s WhatsApp Number</h3>
                 <p className="text-[14px] text-on-surface-variant leading-relaxed">
-                  Either the caregiver or the patient clicks <strong>&ldquo;Generate Code&rdquo;</strong> to produce a friendly 6-digit code like <code className="text-secondary font-bold font-mono">CARE-782</code>.
+                  Add your parent&apos;s name, relationship, phone number, and preferred daily AI check-in time in your Caregiver dashboard.
                 </p>
               </div>
 
               {/* Step 2 */}
               <BorderBeam size="md" colorVariant="ocean" strength={0.7} theme="light">
-                <div className="glass-panel organic-radius p-6 sm:p-7 flex flex-col items-start border-2 border-electric-blue/40 relative h-full">
-                  <div className="size-12 rounded-2xl bg-electric-blue/20 flex items-center justify-center mb-4 text-deep-navy font-bold text-lg">
+                <div className="glass-panel organic-radius p-6 sm:p-7 flex flex-col items-start border-2 border-emerald-400/50 relative h-full">
+                  <div className="size-12 rounded-2xl bg-emerald-100 flex items-center justify-center mb-4 text-emerald-800 font-bold text-lg">
                     2
                   </div>
-                  <h3 className="text-[18px] font-bold text-deep-navy mb-2">Share via WhatsApp or SMS</h3>
+                  <h3 className="text-[18px] font-bold text-deep-navy mb-2">Elder Replies YES on WhatsApp</h3>
                   <p className="text-[14px] text-on-surface-variant leading-relaxed">
-                    Send the code or 1-click link over WhatsApp, SMS, or share over the phone. The recipient enters the code in their dashboard.
+                    CareDesk immediately sends an intro message showing your name and asks if they want to connect. One <strong>YES</strong> activates their profile.
                   </p>
                 </div>
               </BorderBeam>
 
               {/* Step 3 */}
               <div className="glass-panel organic-radius p-6 sm:p-7 flex flex-col items-start border border-white">
-                <div className="size-12 rounded-2xl bg-emerald-100 flex items-center justify-center mb-4 text-emerald-800 font-bold text-lg">
+                <div className="size-12 rounded-2xl bg-electric-blue/20 flex items-center justify-center mb-4 text-deep-navy font-bold text-lg">
                   3
                 </div>
-                <h3 className="text-[18px] font-bold text-deep-navy mb-2">Instantly Paired & Synced</h3>
+                <h3 className="text-[18px] font-bold text-deep-navy mb-2">Daily Check-ins &amp; Live Sync</h3>
                 <p className="text-[14px] text-on-surface-variant leading-relaxed">
-                  Both accounts connect instantly. The caregiver immediately sees lab results, medications, and can ask AI health questions about their patient.
+                  CareDesk AI messages them first each day, analyzes any photo, PDF, voice note, or symptom reply, and updates your charts and alerts.
                 </p>
               </div>
             </div>
@@ -466,10 +480,10 @@ export default function Home() {
                 <span className="text-[11px] font-bold uppercase tracking-wider text-secondary">Caregiver Command Center</span>
               </div>
               <h2 className="text-[26px] sm:text-[34px] leading-[34px] sm:leading-[44px] font-bold text-deep-navy mb-4">
-                Full Visibility Into Patient Health From Anywhere
+                Complete Visibility From Anywhere
               </h2>
               <p className="text-[15px] sm:text-[16px] text-on-surface-variant leading-relaxed mb-6">
-                Whether you live across town or across the country, CareDesk gives you the answers and peace of mind you need.
+                Whether you live next door or abroad, CareDesk transforms every WhatsApp message from your parents into structured clinical trends.
               </p>
 
               <div className="space-y-4">
@@ -478,8 +492,8 @@ export default function Home() {
                     <CheckCircle2 className="size-4" />
                   </div>
                   <div>
-                    <h4 className="text-[15px] font-bold text-deep-navy">Real-Time Biomarkers & Vitals</h4>
-                    <p className="text-[13px] text-on-surface-variant">Track blood pressure, fasting blood sugar, cholesterol, and kidney metrics across multiple lab tests over time.</p>
+                    <h4 className="text-[15px] font-bold text-deep-navy">Lab Photos, PDFs &amp; Voice Notes via WhatsApp</h4>
+                    <p className="text-[13px] text-on-surface-variant">Gemini AI extracts lab biomarkers, prescriptions, and spoken symptoms in English, Hindi, or Hinglish automatically.</p>
                   </div>
                 </div>
 
@@ -488,8 +502,8 @@ export default function Home() {
                     <CheckCircle2 className="size-4" />
                   </div>
                   <div>
-                    <h4 className="text-[15px] font-bold text-deep-navy">Ask AI Questions About Connected Patients</h4>
-                    <p className="text-[13px] text-on-surface-variant">Consult the AI directly with questions like &ldquo;Is the patient&apos;s glucose improving?&rdquo; or &ldquo;What questions should I ask the doctor?&rdquo; grounded in exact records.</p>
+                    <h4 className="text-[15px] font-bold text-deep-navy">Proactive Daily AI Check-ins</h4>
+                    <p className="text-[13px] text-on-surface-variant">CareDesk AI texts your elder first at their scheduled time to check medication adherence and how they feel.</p>
                   </div>
                 </div>
 
@@ -498,8 +512,8 @@ export default function Home() {
                     <CheckCircle2 className="size-4" />
                   </div>
                   <div>
-                    <h4 className="text-[15px] font-bold text-deep-navy">Connected Care Collaboration</h4>
-                    <p className="text-[13px] text-on-surface-variant">Connect caregivers and patients so everyone stays aligned without repetitive phone calls.</p>
+                    <h4 className="text-[15px] font-bold text-deep-navy">Correlated Symptom &amp; Lab Alerts</h4>
+                    <p className="text-[13px] text-on-surface-variant">If your elder mentions dizziness or fatigue on WhatsApp and has prior abnormal BP or glucose labs, you get flagged right away.</p>
                   </div>
                 </div>
               </div>
@@ -509,7 +523,7 @@ export default function Home() {
                   href="/sign-up?role=caregiver"
                   className="btn-primary-gradient px-6 py-3 rounded-full text-[14px] font-bold inline-flex items-center gap-2"
                 >
-                  Join as Caregiver
+                  Create Caregiver Account
                   <ArrowRight className="size-4" />
                 </Link>
               </div>
@@ -518,12 +532,12 @@ export default function Home() {
             {/* Feature Cards Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="glass-panel organic-radius p-5 space-y-2 border border-white">
-                <div className="size-10 rounded-xl bg-secondary/15 flex items-center justify-center text-secondary">
-                  <Activity className="size-5" />
+                <div className="size-10 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-800">
+                  <Mic className="size-5" />
                 </div>
-                <h4 className="text-[15px] font-bold text-deep-navy">Prescription Sync</h4>
+                <h4 className="text-[15px] font-bold text-deep-navy">Voice Note Understanding</h4>
                 <p className="text-[13px] text-on-surface-variant leading-relaxed">
-                  Keep active medications, doses, and schedules synchronized so missed doses and contraindications are avoided.
+                  Elders who prefer speaking over typing can send WhatsApp voice notes — transcribed, summarized, and playable in your dashboard.
                 </p>
               </div>
 
@@ -531,9 +545,9 @@ export default function Home() {
                 <div className="size-10 rounded-xl bg-electric-blue/20 flex items-center justify-center text-deep-navy">
                   <FileText className="size-5" />
                 </div>
-                <h4 className="text-[15px] font-bold text-deep-navy">Plain-Language Reports</h4>
+                <h4 className="text-[15px] font-bold text-deep-navy">Plain-Language Summaries</h4>
                 <p className="text-[13px] text-on-surface-variant leading-relaxed">
-                  Dense hospital summaries and lab sheets are translated into clear, human explanations highlighting what matters.
+                  Dense pathology sheets and handwritten prescriptions become readable timelines with tracked normal/high/low flags.
                 </p>
               </div>
 
@@ -541,19 +555,19 @@ export default function Home() {
                 <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-deep-navy">
                   <Users className="size-5" />
                 </div>
-                <h4 className="text-[15px] font-bold text-deep-navy">Multi-Patient Switching</h4>
+                <h4 className="text-[15px] font-bold text-deep-navy">Multi-Elder Profiles</h4>
                 <p className="text-[13px] text-on-surface-variant leading-relaxed">
-                  Caring for multiple patients? Switch profiles with one click from your Caregiver dashboard.
+                  Monitor both parents or grandparents independently with separate WhatsApp numbers, check-in schedules, and biomarker charts.
                 </p>
               </div>
 
               <div className="glass-panel organic-radius p-5 space-y-2 border border-white">
-                <div className="size-10 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-800">
+                <div className="size-10 rounded-xl bg-secondary/15 flex items-center justify-center text-secondary">
                   <Shield className="size-5" />
                 </div>
-                <h4 className="text-[15px] font-bold text-deep-navy">Private & Isolated</h4>
+                <h4 className="text-[15px] font-bold text-deep-navy">Consent-First &amp; Private</h4>
                 <p className="text-[13px] text-on-surface-variant leading-relaxed">
-                  Row-level security ensures medical records and conversations stay strictly within your authorized connections.
+                  Data ingestion activates only after your elder confirms YES on WhatsApp, with isolated storage per family.
                 </p>
               </div>
             </div>
@@ -571,12 +585,12 @@ export default function Home() {
                 </span>
               </div>
               <p className="text-surface-dim/70 text-[13px]">
-                Connected health intelligence and continuous care for caregivers and patients.
+                WhatsApp-first elder care intelligence and continuous health monitoring for families.
               </p>
             </div>
             <div className="flex flex-wrap gap-4 sm:gap-6 md:justify-end text-[13px] text-surface-dim/70">
-              <Link href="/sign-up?role=caregiver" className="hover:text-white transition-colors">Caregivers</Link>
-              <Link href="/sign-up?role=patient" className="hover:text-white transition-colors">Patients</Link>
+              <Link href="/sign-up?role=caregiver" className="hover:text-white transition-colors">Caregiver Sign Up</Link>
+              <a href="#how-it-works" className="hover:text-white transition-colors">How It Works</a>
               <Link href="/privacy" className="hover:text-white transition-colors">Privacy Policy</Link>
               <Link href="/about" className="hover:text-white transition-colors">About Us</Link>
             </div>
@@ -609,6 +623,7 @@ async function sendAnalyzeRequest(file: File): Promise<Response> {
       formData.append('fileName', file.name)
       formData.append('mimeType', file.type)
     }
+
     const res = await fetch('/api/public/analyze', {
       method: 'POST',
       body: formData,
@@ -618,6 +633,7 @@ async function sendAnalyzeRequest(file: File): Promise<Response> {
         'X-File-Total': String(total),
       },
     })
+
     if (index < total - 1) {
       if (!res.ok) return res
       continue
