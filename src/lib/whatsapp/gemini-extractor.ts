@@ -260,3 +260,61 @@ export async function extractWhatsAppContent(input: {
 
   throw lastError || new Error('All Gemini model extraction attempts failed')
 }
+
+export async function generateDailyCheckinPrompt(ctx: ElderMedicalContext): Promise<string> {
+  const apiKey = process.env.GEMINI_API_KEY || env.GEMINI_API_KEY
+  const fallback =
+    `Namaste ${ctx.elderName}! CareDesk AI checking in on behalf of ${ctx.caregiverName || 'your caregiver'}. How are you feeling today, and have you taken your daily medicines? Feel free to reply by text, voice note, or share any new report photo.`
+
+  if (!apiKey || apiKey === 'placeholder') {
+    return fallback
+  }
+
+  const prompt =
+    `You are CareDesk AI initiating a warm daily health check-in message on WhatsApp with an elderly person (` +
+    `${ctx.elderName}) on behalf of their caregiver (${ctx.caregiverName || 'family caregiver'}).\n` +
+    `Write a friendly, caring 2-sentence WhatsApp message starting with a warm greeting ("Namaste ${ctx.elderName}!"). ` +
+    `Gently ask how they are feeling today, and if their Medical Context lists active medications or a recent lab/symptom note, lightly mention checking on that. Invite them to reply with a text, voice note, or any new report photo. Keep it simple, natural, and under 280 characters.` +
+    formatMedicalContext(ctx)
+
+  for (const modelName of [PRIMARY_MODEL, ...FALLBACK_MODELS]) {
+    try {
+      const generationConfig: Record<string, unknown> = {}
+      if (modelName === 'gemini-3.5-flash-lite' || modelName === 'gemini-4-hydrogen') {
+        generationConfig.thinkingConfig = { thinkingLevel: 'MINIMAL' }
+      } else {
+        generationConfig.temperature = 0.3
+      }
+
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig,
+        }),
+        signal: AbortSignal.timeout(12_000),
+      })
+
+      if (!res.ok) continue
+      const data = (await res.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>
+      }
+      const text = (data.candidates?.[0]?.content?.parts || [])
+        .filter((p) => typeof p.text === 'string' && !p.thought)
+        .map((p) => p.text)
+        .join('')
+        .trim()
+
+      if (text) return text
+    } catch {
+      // Fallback to next model
+    }
+  }
+
+  return fallback
+}
