@@ -2,6 +2,7 @@ import 'server-only'
 import { env } from '@/env'
 import { logger } from '@/lib/logger'
 import { isOpenWAConfigured, sendOpenWATextMessage } from './openwa-client'
+import { isTwilioConfigured, sendTwilioWhatsAppMessage } from './twilio-client'
 
 const META_GRAPH_VERSION = 'v21.0'
 const META_GRAPH_BASE_URL = `https://graph.facebook.com/${META_GRAPH_VERSION}`
@@ -85,6 +86,10 @@ export async function sendWhatsAppTextMessage(
 ): Promise<{ ok: boolean; messageId?: string; error?: string }> {
   if (isOpenWAConfigured()) {
     return sendOpenWATextMessage(recipientPhone, messageText)
+  }
+
+  if (isTwilioConfigured()) {
+    return sendTwilioWhatsAppMessage(recipientPhone, messageText)
   }
 
   const token = process.env.WHATSAPP_ACCESS_TOKEN || env.WHATSAPP_ACCESS_TOKEN
@@ -212,6 +217,11 @@ export async function sendWhatsAppWelcomeGreeting(params: {
 
   if (isOpenWAConfigured()) {
     const res = await sendOpenWATextMessage(params.recipientPhone, greetingText)
+    return { textOk: res.ok, templateOk: res.ok }
+  }
+
+  if (isTwilioConfigured()) {
+    const res = await sendTwilioWhatsAppMessage(params.recipientPhone, greetingText)
     return { textOk: res.ok, templateOk: res.ok }
   }
 
