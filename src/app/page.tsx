@@ -403,7 +403,7 @@ export default function Home() {
                       <div className="bg-emerald-700 text-white text-[12px] px-3.5 py-2 rounded-2xl rounded-tr-none max-w-[85%] shadow-sm space-y-1">
                         <p>Took my medicine! Attached today&apos;s blood test photo.</p>
                         <span className="block text-[10px] text-emerald-100">
-                          Parsed automatically -> Dashboard updated
+                          Parsed automatically → Dashboard updated
                         </span>
                       </div>
                     </div>
