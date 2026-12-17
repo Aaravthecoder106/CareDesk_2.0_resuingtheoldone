@@ -274,6 +274,8 @@ export async function provisionAndLinkElderByPhone(params: {
       }).catch((err) => ({
         ok: false,
         provider: 'none' as const,
+        messageId: undefined as string | undefined,
+        errorCode: undefined as string | undefined,
         error: err instanceof Error ? err.message : String(err),
         body: buildConsentInviteMessage({ elderName: trimmedName, caregiverName, relation }),
       }))
@@ -606,4 +608,4 @@ export async function unlinkElderForCaregiver(caregiverId: string, elderRecordId
       .eq('member_id', elder.elder_id)
   }
   return !error
-}
+        }
