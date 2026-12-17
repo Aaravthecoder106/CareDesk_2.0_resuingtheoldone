@@ -41,6 +41,7 @@ export interface IngestionContext {
   message: WhatsAppMessagePayload
   contactName?: string
   metadata?: { display_phone_number?: string; phone_number_id?: string }
+  skipOutboundSend?: boolean
 }
 
 async function loadElderMedicalContext(
@@ -108,6 +109,7 @@ export async function processIncomingWhatsAppMessage(context: IngestionContext):
   success: boolean
   status: string
   elderReplySent?: boolean
+  elderReply?: string
   reportId?: string
   error?: string
 }> {
@@ -121,10 +123,11 @@ export async function processIncomingWhatsAppMessage(context: IngestionContext):
 
   if (!elder) {
     logger.warn({ route: 'processIncomingWhatsAppMessage', phone: cleanPhone }, 'Sender phone not linked to any elder')
-    const unlinkedNotice =
-      'Namaste! This phone number is not linked to an elder profile in CareDesk yet. Please ask your family caregiver to add your phone number in their CareDesk dashboard so we can track your health records and answer your questions.'
-    const sendRes = await sendWhatsAppTextMessage(replyTarget, unlinkedNotice)
-    return { success: true, status: 'unlinked_phone_notified', elderReplySent: sendRes.ok }
+    const unlinkedNotice = 'Namaste! This phone number is not linked to an elder profile in CareDesk yet. Please ask your family caregiver to add your phone number in their CareDesk dashboard so we can track your health records and answer your questions.'
+    const sendRes = context.skipOutboundSend
+      ? { ok: true }
+      : await sendWhatsAppTextMessage(replyTarget, unlinkedNotice)
+    return { success: true, status: 'unlinked_phone_notified', elderReplySent: sendRes.ok, elderReply: unlinkedNotice }
   }
 
   logger.info({ route: 'processIncomingWhatsAppMessage', elderId: elder.elder_id, caregiverId: elder.caregiver_id, elderName: elder.name }, 'Elder authenticated via phone number')
@@ -176,8 +179,10 @@ export async function processIncomingWhatsAppMessage(context: IngestionContext):
     mediaBuffer = await downloadMetaMediaBinary(meta.url)
   } else {
     const reply = 'Thank you! We received your message. You can send lab report photos, PDFs, voice notes, or text questions anytime.'
-    const sendRes = await sendWhatsAppTextMessage(replyTarget, reply)
-    return { success: true, status: 'unsupported_type_acknowledged', elderReplySent: sendRes.ok }
+    const sendRes = context.skipOutboundSend
+      ? { ok: true }
+      : await sendWhatsAppTextMessage(replyTarget, reply)
+    return { success: true, status: 'unsupported_type_acknowledged', elderReplySent: sendRes.ok, elderReply: reply }
   }
 
   if (mediaBuffer) {
@@ -360,7 +365,9 @@ export async function processIncomingWhatsAppMessage(context: IngestionContext):
     logger.warn({ route: 'processIncomingWhatsAppMessage', err: String(chatErr) }, 'Chat message recording non-fatal error')
   }
 
-  const sendRes = await sendWhatsAppTextMessage(replyTarget, extraction.elder_reply)
+  const sendRes = context.skipOutboundSend
+    ? { ok: true }
+    : await sendWhatsAppTextMessage(replyTarget, extraction.elder_reply)
 
   logger.info({
     route: 'processIncomingWhatsAppMessage',
@@ -372,5 +379,5 @@ export async function processIncomingWhatsAppMessage(context: IngestionContext):
     correlated: correlation.isCorrelated,
   }, 'Completed WhatsApp message processing')
 
-  return { success: true, status: 'completed', elderReplySent: sendRes.ok, reportId }
+  return { success: true, status: 'completed', elderReplySent: sendRes.ok, elderReply: extraction.elder_reply, reportId }
 }
