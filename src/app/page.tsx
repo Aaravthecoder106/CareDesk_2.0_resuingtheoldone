@@ -212,19 +212,18 @@ export default function Home() {
               <div className="cd-fade-up inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/80 border border-[#0F172A]/[0.08] shadow-[0_2px_10px_rgba(15,23,42,0.04)]">
                 <span className="flex size-2 rounded-full bg-[#0F766E] animate-pulse" />
                 <span className="text-[11px] font-semibold tracking-[0.12em] uppercase text-[#334155]">
-                  Caregiver &amp; Patient Health Intelligence
+                  Connected Family Health Monitoring
                 </span>
               </div>
 
               <h1 className="cd-fade-up-delay-1 font-serif text-[clamp(2.75rem,5.4vw,4.65rem)] leading-[1.03] tracking-[-0.025em] text-[#0F172A]">
-                Every lab report,
+                Know they&rsquo;re okay &mdash;
                 <br />
-                every vital trend —{' '}
-                <span className="italic text-[#0F766E]">quietly connected.</span>
+                <span className="italic text-[#0F766E]">even from miles away.</span>
               </h1>
 
               <p className="cd-fade-up-delay-2 text-[16px] sm:text-[18px] leading-[1.65] text-[#475569] max-w-[520px]">
-                Pair caregivers and patients in 10 seconds with a single Care Code. Upload lab PDFs, track biomarkers over time, and consult grounded AI together — in one calm workspace.
+                Connect with family in 10 seconds using a Care Code. Track vitals, spot abnormal lab changes early, and stay close to the people who matter most — all in one calm dashboard.
               </p>
 
               {/* Dual-Role Pathways */}
