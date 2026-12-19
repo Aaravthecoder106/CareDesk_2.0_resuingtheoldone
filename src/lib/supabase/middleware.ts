@@ -53,8 +53,7 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith('/privacy') ||
     pathname.startsWith('/api/public') ||
     pathname.startsWith('/api/auth') ||
-    pathname.startsWith('/api/razorpay/webhook') ||
-    pathname.startsWith('/api/webhooks')
+    pathname.startsWith('/api/razorpay/webhook')
 
   // If user is not signed in and attempting to access a protected route
   if (!user && !isPublicRoute) {

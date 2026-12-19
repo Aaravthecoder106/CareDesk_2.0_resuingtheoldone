@@ -28,19 +28,14 @@ export function Sidebar() {
     setPendingHref(null)
   }, [pathname])
 
-  const isCaregiver =
-    user?.role === 'caregiver' ||
-    user?.user_metadata?.elder_care_role === 'caregiver' ||
-    (!user?.role && !user?.user_metadata?.elder_care_role)
+  const isCaregiver = user?.role === 'caregiver' || user?.user_metadata?.elder_care_role === 'caregiver'
 
   const navItems = isCaregiver
     ? [
         { href: '/dashboard', label: t('nav.dashboard'), icon: LayoutDashboard },
-        { href: '/dashboard/family', label: 'Elders (WhatsApp)', icon: Users },
-        { href: '/dashboard/reports', label: 'Reports & Voice', icon: FolderOpen },
-        { href: '/dashboard/chat', label: 'AI Consult', icon: MessageSquare },
+        { href: '/dashboard/family', label: 'Patients', icon: Users },
         { href: '/dashboard/analytics', label: 'Medical Stats', icon: BarChart3 },
-        { href: '/dashboard/messages', label: 'WhatsApp Feed', icon: Mail },
+        { href: '/dashboard/messages', label: t('nav.messages'), icon: Mail },
         { href: '/dashboard/settings', label: t('nav.settings'), icon: Settings },
       ]
     : [
