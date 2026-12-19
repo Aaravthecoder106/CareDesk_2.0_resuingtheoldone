@@ -77,7 +77,7 @@ export function DashboardContent({
           href: '/dashboard/family',
           color: 'text-secondary',
           bg: 'bg-secondary/10',
-          badge: '1 Caregiver',
+          badge: 'Care Code',
         },
         {
           icon: Mail,

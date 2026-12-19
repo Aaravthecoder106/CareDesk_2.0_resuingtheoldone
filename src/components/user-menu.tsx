@@ -2,10 +2,11 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { LogOut, Loader2, Settings, Sparkles } from 'lucide-react'
+import { LogOut, Loader2, Settings } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -59,10 +60,12 @@ export function UserMenu() {
         </Avatar>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel className="px-2 py-1.5">
-          <p className="truncate text-sm font-semibold text-deep-navy">{name}</p>
-          {email && <p className="truncate text-xs font-normal text-on-surface-variant">{email}</p>}
-        </DropdownMenuLabel>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="px-2 py-1.5">
+            <p className="truncate text-sm font-semibold text-deep-navy">{name}</p>
+            {email && <p className="truncate text-xs font-normal text-on-surface-variant">{email}</p>}
+          </DropdownMenuLabel>
+        </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           className="gap-2 px-2 py-2 text-sm"
