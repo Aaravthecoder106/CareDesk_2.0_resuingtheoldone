@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Logo } from '@/components/logo'
 import { createBrowserSupabaseClient } from '@/lib/supabase/client'
-import { Loader2, AlertCircle, CheckCircle2, Shield, MessageCircle } from 'lucide-react'
+import { Loader2, AlertCircle, CheckCircle2, Shield, HeartHandshake, User } from 'lucide-react'
 
 function SignUpContent() {
   const router = useRouter()
@@ -67,12 +67,14 @@ function SignUpContent() {
         }).catch(() => {})
       }
 
+      // If Supabase has email confirmation disabled, a session is created immediately
       if (data.session) {
         router.push(redirectUrl)
         router.refresh()
         return
       }
 
+      // If email confirmation is enabled in Supabase settings
       if (data.user && !data.session) {
         setEmailSent(true)
         setLoading(false)
@@ -115,20 +117,12 @@ function SignUpContent() {
       <div className="w-full max-w-md">
         <div className="mb-8 text-center">
           <Logo size="md" className="justify-center" />
-          <div className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 border border-emerald-200">
-            <MessageCircle className="size-3.5 text-emerald-700" />
-            <span className="text-[11px] font-bold tracking-wider uppercase text-emerald-800">
-              WhatsApp-First Caregiver Hub
-            </span>
+          <div className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary/10 border border-secondary/20">
+            <span className="material-symbols-outlined text-secondary text-xs" style={{ fontVariationSettings: "'FILL' 1" }}>vital_signs</span>
+            <span className="text-[11px] font-bold tracking-wider uppercase text-secondary">Care Platform</span>
           </div>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-deep-navy">
-            {role === 'caregiver' ? 'Create Caregiver Account' : 'Create Patient Account'}
-          </h1>
-          <p className="mt-1 text-[14px] text-on-surface-variant">
-            {role === 'caregiver'
-              ? 'Your parents just use WhatsApp — you monitor reports, check-ins, and AI alerts here.'
-              : 'Self-manage your own reports and biomarkers.'}
-          </p>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight text-deep-navy">Join CareDesk</h1>
+          <p className="mt-1 text-[14px] text-on-surface-variant">Connecting caregivers and patients with real-time health intelligence</p>
         </div>
 
         <div className="rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-8 shadow-sm">
@@ -157,30 +151,48 @@ function SignUpContent() {
                 </div>
               )}
 
-              {/* Caregiver Default Info Strip */}
-              <div className="mb-5 rounded-xl border border-secondary/25 bg-secondary/5 p-3.5 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <div className="size-8 rounded-lg bg-secondary/15 flex items-center justify-center text-secondary shrink-0">
-                    <Shield className="size-4" />
-                  </div>
-                  <div>
-                    <p className="text-[13px] font-bold text-deep-navy">
-                      Signing up as {role === 'caregiver' ? 'Family Caregiver' : 'Patient (Legacy Web)'}
-                    </p>
-                    <p className="text-[11px] text-on-surface-variant">
-                      {role === 'caregiver'
-                        ? 'Elders never need to sign up — connect via WhatsApp number.'
-                        : 'Direct web dashboard profile.'}
-                    </p>
-                  </div>
+              {/* Role Selection */}
+              <div className="mb-6">
+                <label className="block text-[13px] font-semibold text-deep-navy mb-2">
+                  I am signing up as:
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setRole('caregiver')}
+                    className={`flex flex-col items-center text-center p-3.5 rounded-xl border-2 transition-all ${
+                      role === 'caregiver'
+                        ? 'border-secondary bg-secondary/10 shadow-sm ring-1 ring-secondary/30'
+                        : 'border-outline-variant/30 hover:border-outline-variant/60 bg-surface'
+                    }`}
+                  >
+                    <div className="w-10 h-10 rounded-full bg-secondary/15 flex items-center justify-center mb-2">
+                      <Shield className="size-5 text-secondary" />
+                    </div>
+                    <span className="text-[13px] font-bold text-deep-navy">Caregiver</span>
+                    <span className="text-[11px] text-on-surface-variant leading-tight mt-0.5">
+                      Caring for connected patients
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setRole('patient')}
+                    className={`flex flex-col items-center text-center p-3.5 rounded-xl border-2 transition-all ${
+                      role === 'patient'
+                        ? 'border-secondary bg-secondary/10 shadow-sm ring-1 ring-secondary/30'
+                        : 'border-outline-variant/30 hover:border-outline-variant/60 bg-surface'
+                    }`}
+                  >
+                    <div className="w-10 h-10 rounded-full bg-electric-blue/20 flex items-center justify-center mb-2">
+                      <User className="size-5 text-deep-navy" />
+                    </div>
+                    <span className="text-[13px] font-bold text-deep-navy">Patient</span>
+                    <span className="text-[11px] text-on-surface-variant leading-tight mt-0.5">
+                      Managing my own health & vitals
+                    </span>
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setRole(role === 'caregiver' ? 'patient' : 'caregiver')}
-                  className="text-[11px] font-semibold text-secondary hover:underline shrink-0"
-                >
-                  {role === 'caregiver' ? 'Self-patient?' : 'Use Caregiver'}
-                </button>
               </div>
 
               {/* Google OAuth Button */}
@@ -290,7 +302,7 @@ function SignUpContent() {
                   className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-secondary px-4 py-2.5 text-[14px] font-medium text-secondary-foreground hover:bg-secondary/90 transition-colors shadow-sm disabled:opacity-50"
                 >
                   {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-                  Create Caregiver Account
+                  Create Account
                 </button>
               </form>
 
