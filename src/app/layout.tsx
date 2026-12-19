@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Public_Sans } from "next/font/google";
+import { Public_Sans, Instrument_Serif } from "next/font/google";
 import { Providers } from "@/components/providers";
 import { NavigationProgress } from "@/components/navigation-progress";
 import { Analytics } from "@vercel/analytics/next";
@@ -12,9 +12,17 @@ const publicSans = Public_Sans({
   weight: ["400", "500", "600", "700"],
 });
 
+const instrumentSerif = Instrument_Serif({
+  variable: "--font-instrument-serif",
+  subsets: ["latin"],
+  weight: ["400"],
+  style: ["normal", "italic"],
+});
+
 export const metadata: Metadata = {
-  title: "CareDesk",
-  description: "AI-powered healthcare platform — Health Intelligence, Simplified.",
+  title: "CareDesk — Health Intelligence, Simplified",
+  description:
+    "Connect caregivers and patients in seconds via Care Code. Turn lab reports and prescriptions into clear trends, safety checks, and calm peace of mind.",
 };
 
 export const viewport = {
@@ -38,7 +46,7 @@ export default function RootLayout({
         />
       </head>
       <body
-        className={`${publicSans.variable} antialiased`}
+        className={`${publicSans.variable} ${instrumentSerif.variable} antialiased`}
       >
         <Suspense fallback={null}>
           <NavigationProgress />
