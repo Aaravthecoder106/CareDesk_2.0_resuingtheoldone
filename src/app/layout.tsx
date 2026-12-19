@@ -20,9 +20,9 @@ const instrumentSerif = Instrument_Serif({
 });
 
 export const metadata: Metadata = {
-  title: "CareDesk — Health Intelligence, Simplified",
+  title: "CareDesk — Know they’re okay, even from miles away.",
   description:
-    "Connect caregivers and patients in seconds via Care Code. Turn lab reports and prescriptions into clear trends, safety checks, and calm peace of mind.",
+    "Connected family health monitoring. Pair caregivers and patients in 10 seconds with a Care Code, track vitals and lab trends early, and share calm peace of mind.",
 };
 
 export const viewport = {
