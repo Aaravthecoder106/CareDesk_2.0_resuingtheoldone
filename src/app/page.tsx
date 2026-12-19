@@ -3,12 +3,10 @@
 import Link from 'next/link'
 import { Show } from '@/components/auth-context'
 import { Logo } from '@/components/logo'
-import { useState, useRef } from 'react'
+import { useState } from 'react'
 import {
   Menu,
   X,
-  Upload,
-  Loader2,
   Shield,
   User,
   ArrowRight,
@@ -70,62 +68,7 @@ const SAMPLE_MEDS = [
 
 export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false)
-  const [uploading, setUploading] = useState(false)
-  const [uploadError, setUploadError] = useState('')
-  const [dragOver, setDragOver] = useState(false)
   const [copiedDemo, setCopiedDemo] = useState(false)
-  const fileInputRef = useRef<HTMLInputElement>(null)
-
-  async function handleAnalyzeFile(file: File) {
-    setUploading(true)
-    setUploadError('')
-
-    try {
-      const res = await sendAnalyzeRequest(file)
-
-      if (res.status === 413) {
-        setUploadError('This file is too large to upload. Please try a smaller file (under 20 MB).')
-        setUploading(false)
-        return
-      }
-
-      const text = await res.text()
-      let data: { token?: string | null; inline?: boolean; error?: string } = {}
-      try {
-        data = text ? JSON.parse(text) : {}
-      } catch {
-        setUploadError(`Upload failed: unexpected server response (HTTP ${res.status}). Please try again.`)
-        setUploading(false)
-        return
-      }
-
-      if (data.token) {
-        window.location.href = `/preview/${data.token}`
-      } else if (data.inline) {
-        sessionStorage.setItem('previewData', JSON.stringify(data))
-        window.location.href = '/preview/inline'
-      } else {
-        setUploadError(data.error || 'Analysis failed. Please try again.')
-        setUploading(false)
-      }
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Network error'
-      setUploadError(`Upload failed: ${msg}`)
-      setUploading(false)
-    }
-  }
-
-  function handleDrop(e: React.DragEvent) {
-    e.preventDefault()
-    setDragOver(false)
-    const file = e.dataTransfer.files?.[0]
-    if (file) handleAnalyzeFile(file)
-  }
-
-  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (file) handleAnalyzeFile(file)
-  }
 
   function handleCopyDemoCode() {
     navigator.clipboard?.writeText('CARE-782').catch(() => {})
@@ -322,63 +265,6 @@ export default function Home() {
                       </p>
                     </div>
                   </Link>
-                </div>
-
-                {/* Instant Quick-Scan Dropzone */}
-                <div className="cd-fade-up-delay-2 max-w-[540px] pt-1">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*,.pdf"
-                    onChange={handleFileChange}
-                    className="hidden"
-                  />
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if ((e.key === 'Enter' || e.key === ' ') && !uploading) {
-                        e.preventDefault()
-                        fileInputRef.current?.click()
-                      }
-                    }}
-                    className={`group rounded-2xl border border-dashed px-4 py-3.5 transition-all duration-200 cursor-pointer flex items-center gap-3.5 bg-white/60 hover:bg-white ${
-                      dragOver
-                        ? 'border-[#0F766E] bg-[#0F766E]/[0.06] scale-[1.01]'
-                        : 'border-[#0F172A]/20 hover:border-[#0F766E]/60'
-                    } ${uploading ? 'pointer-events-none opacity-75' : ''}`}
-                    onDragOver={(e) => {
-                      e.preventDefault()
-                      setDragOver(true)
-                    }}
-                    onDragLeave={() => setDragOver(false)}
-                    onDrop={handleDrop}
-                    onClick={() => !uploading && fileInputRef.current?.click()}
-                  >
-                    <div className="size-10 rounded-xl bg-[#F1F5F9] group-hover:bg-[#0F766E]/10 flex items-center justify-center shrink-0 transition-colors">
-                      {uploading ? (
-                        <Loader2 className="size-4 text-[#0F766E] animate-spin" />
-                      ) : (
-                        <Upload className="size-4 text-[#334155] group-hover:text-[#0F766E] transition-colors" />
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[13px] font-semibold text-[#0F172A] truncate">
-                        {uploading ? 'Analyzing your report… (~10s)' : 'Try instant AI lab scan — no account needed'}
-                      </p>
-                      <p className="text-[12px] text-[#64748B] truncate">
-                        Drop any blood panel or prescription PDF, JPG, or PNG
-                      </p>
-                    </div>
-                    <span className="hidden sm:inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold bg-[#F1F5F9] text-[#0F172A] group-hover:bg-[#0F172A] group-hover:text-white transition-colors">
-                      Browse
-                    </span>
-                  </div>
-                  {uploadError && (
-                    <p className="mt-2 text-[12px] font-medium text-[#B91C1C]" role="alert">
-                      {uploadError}
-                    </p>
-                  )}
                 </div>
               </Show>
 
@@ -915,47 +801,4 @@ export default function Home() {
       </footer>
     </div>
   )
-}
-
-/** Above this size, upload in slices to stay under host request-body limits. */
-const CHUNK_THRESHOLD = 3 * 1024 * 1024
-const CHUNK_SIZE = 3 * 1024 * 1024
-
-async function sendAnalyzeRequest(file: File): Promise<Response> {
-  if (file.size <= CHUNK_THRESHOLD) {
-    const formData = new FormData()
-    formData.append('file', file)
-    return fetch('/api/public/analyze', { method: 'POST', body: formData })
-  }
-
-  const uploadId = `${Date.now()}-${Math.random().toString(36).slice(2)}`
-  const total = Math.ceil(file.size / CHUNK_SIZE)
-
-  for (let index = 0; index < total; index++) {
-    const blob = file.slice(index * CHUNK_SIZE, (index + 1) * CHUNK_SIZE)
-    const formData = new FormData()
-    formData.append('file', blob, file.name)
-    if (index === total - 1) {
-      formData.append('fileName', file.name)
-      formData.append('mimeType', file.type)
-    }
-
-    const res = await fetch('/api/public/analyze', {
-      method: 'POST',
-      body: formData,
-      headers: {
-        'X-Upload-Id': uploadId,
-        'X-File-Index': String(index),
-        'X-File-Total': String(total),
-      },
-    })
-
-    if (index < total - 1) {
-      if (!res.ok) return res
-      continue
-    }
-    return res
-  }
-
-  throw new Error('Chunked upload failed')
 }
