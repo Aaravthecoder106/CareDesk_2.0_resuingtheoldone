@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
 import {
   getCriticalAttentionAlerts,
@@ -6,14 +7,23 @@ import {
   sendDirectCareMessage,
 } from '@/lib/data/messages'
 import { getFamilyMembers } from '@/lib/data/family'
-import { apiError } from '@/lib/api-helpers'
+import { apiLimiter, messageLimiter } from '@/lib/rate-limit'
+import { applyRateLimit, apiError } from '@/lib/api-helpers'
 import { logger } from '@/lib/logger'
 
-export async function GET() {
+const sendMessageSchema = z.object({
+  recipientId: z.string().min(1, 'Recipient is required').max(128),
+  content: z.string().trim().min(1, 'Message cannot be empty').max(2000, 'Message is too long (max 2000 characters)'),
+})
+
+export async function GET(req: NextRequest) {
   try {
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return apiError('Unauthorized', 401)
+
+    const rateLimited = applyRateLimit(req, apiLimiter, user.id)
+    if (rateLimited) return rateLimited
 
     const [alerts, messages, connected] = await Promise.all([
       getCriticalAttentionAlerts(),
@@ -35,7 +45,7 @@ export async function GET() {
       route: '/api/messages:GET',
       err: err instanceof Error ? err.message : String(err),
     }, 'Failed to load messages')
-    return apiError(err instanceof Error ? err.message : 'Failed to fetch messages')
+    return apiError('Failed to fetch messages')
   }
 }
 
@@ -45,14 +55,16 @@ export async function POST(req: NextRequest) {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return apiError('Unauthorized', 401)
 
-    const body = await req.json()
-    const { recipientId, content } = body
+    const rateLimited = applyRateLimit(req, messageLimiter, user.id)
+    if (rateLimited) return rateLimited
 
-    if (!recipientId || !content) {
-      return apiError('recipientId and content are required', 400)
+    const body = await req.json()
+    const parsed = sendMessageSchema.safeParse(body)
+    if (!parsed.success) {
+      return apiError(parsed.error.issues[0]?.message || 'Invalid message', 400)
     }
 
-    const result = await sendDirectCareMessage(recipientId, content)
+    const result = await sendDirectCareMessage(parsed.data.recipientId, parsed.data.content)
     if (!result.ok) {
       return apiError(result.error, 400)
     }
@@ -63,6 +75,6 @@ export async function POST(req: NextRequest) {
       route: '/api/messages:POST',
       err: err instanceof Error ? err.message : String(err),
     }, 'Failed to send message')
-    return apiError(err instanceof Error ? err.message : 'Failed to send message')
+    return apiError('Failed to send message')
   }
 }

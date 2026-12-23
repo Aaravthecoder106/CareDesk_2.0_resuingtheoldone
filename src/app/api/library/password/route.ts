@@ -62,6 +62,6 @@ export async function POST(req: NextRequest) {
       durationMs,
       err: err instanceof Error ? err.message : String(err),
     }, 'Library password operation failed')
-    return apiError(err instanceof Error ? err.message : 'Library password operation failed')
+    return apiError('Library password operation failed')
   }
 }

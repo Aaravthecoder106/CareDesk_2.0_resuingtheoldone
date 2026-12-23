@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { confirmFamilyMember, removeFamilyMember } from '@/lib/data/family'
-import { apiError } from '@/lib/api-helpers'
+import { apiLimiter } from '@/lib/rate-limit'
+import { applyRateLimit, apiError } from '@/lib/api-helpers'
 import { familyConfirmSchema, familyRemoveSchema } from '@/lib/validations'
 import { logger } from '@/lib/logger'
 
@@ -12,6 +13,9 @@ export async function POST(req: NextRequest) {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return apiError('Unauthorized', 401)
     const userId = user.id
+
+    const rateLimited = applyRateLimit(req, apiLimiter, userId)
+    if (rateLimited) return rateLimited
 
     const body = await req.json()
     const parsed = familyConfirmSchema.safeParse(body)
@@ -38,7 +42,7 @@ export async function POST(req: NextRequest) {
       durationMs,
       err: err instanceof Error ? err.message : String(err),
     }, 'Family confirm failed')
-    return apiError(err instanceof Error ? err.message : 'Confirm failed')
+    return apiError('Confirm failed')
   }
 }
 
@@ -50,8 +54,11 @@ export async function DELETE(req: NextRequest) {
     if (!user) return apiError('Unauthorized', 401)
     const userId = user.id
 
+    const rateLimited = applyRateLimit(req, apiLimiter, userId)
+    if (rateLimited) return rateLimited
+
     const { searchParams } = new URL(req.url)
-    const memberId = searchParams.get('memberId')
+    const memberId = searchParams.get('memberId') || searchParams.get('id')
     if (!memberId) return apiError('No memberId', 400)
 
     const parsed = familyRemoveSchema.safeParse({ memberId })
@@ -78,6 +85,6 @@ export async function DELETE(req: NextRequest) {
       durationMs,
       err: err instanceof Error ? err.message : String(err),
     }, 'Family remove failed')
-    return apiError(err instanceof Error ? err.message : 'Remove failed')
+    return apiError('Remove failed')
   }
 }

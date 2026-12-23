@@ -77,18 +77,22 @@ export default function MessagesPage() {
       const res = await fetch('/api/messages', { cache: 'no-store' })
       if (res.ok) {
         const data = await res.json()
+        const partners = data.connectedPartners || []
         setCriticalAlerts(data.criticalAlerts || [])
         setDirectMessages(data.directMessages || [])
-        setConnectedPartners(data.connectedPartners || [])
+        setConnectedPartners(partners)
 
-        if (data.connectedPartners && data.connectedPartners.length > 0) {
-          setSelectedPartnerId((prev) => prev || data.connectedPartners[0].connected_user_id)
+        if (partners.length > 0) {
+          setSelectedPartnerId((prev) => prev || partners[0].connected_user_id)
+        } else if (!retried) {
+          setTimeout(() => fetchMessages(false, true), 500)
         }
+      } else if (!retried) {
+        setTimeout(() => fetchMessages(false, true), 500)
       }
     } catch {
-      // Retry once quickly if an initial navigation prefetch interrupted the request
       if (!retried) {
-        setTimeout(() => fetchMessages(false, true), 450)
+        setTimeout(() => fetchMessages(false, true), 500)
       }
     }
     if (showSpinner) setLoading(false)

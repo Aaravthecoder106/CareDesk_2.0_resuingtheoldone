@@ -1,6 +1,25 @@
 import type { NextConfig } from "next";
 
+const cspDirectives = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "frame-ancestors 'none'",
+  "form-action 'self'",
+  "object-src 'none'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://va.vercel-scripts.com",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "img-src 'self' data: blob: https://*.supabase.co https://lh3.googleusercontent.com",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://vitals.vercel-insights.com https://va.vercel-scripts.com",
+  "frame-src 'none'",
+  "upgrade-insecure-requests",
+].join("; ");
+
 const securityHeaders = [
+  {
+    key: "Content-Security-Policy",
+    value: cspDirectives,
+  },
   {
     key: "X-Frame-Options",
     value: "DENY",
@@ -18,33 +37,31 @@ const securityHeaders = [
     value: "on",
   },
   {
+    key: "X-Permitted-Cross-Domain-Policies",
+    value: "none",
+  },
+  {
     key: "Strict-Transport-Security",
     value: "max-age=63072000; includeSubDomains; preload",
   },
   {
     key: "Permissions-Policy",
-    value: "camera=(), microphone=(), geolocation=(), interest-cohort=()",
+    value: "camera=(), microphone=(), geolocation=(), interest-cohort=(), payment=()",
   },
 ];
 
 const nextConfig: NextConfig = {
-  // Pin the Turbopack workspace root to this project. Without this, Next infers
-  // the root from the nearest lockfile and incorrectly selects a parent-directory
-  // lockfile (e.g. the user's home folder), producing a build-time warning.
   turbopack: {
     root: import.meta.dirname,
   },
 
-  // Security headers
   async headers() {
     return [
       {
-        // Apply security headers to all routes
         source: "/(.*)",
         headers: securityHeaders,
       },
       {
-        // Cache static assets aggressively
         source: "/(.*)\\.(svg|png|jpg|jpeg|gif|webp|ico|woff2|woff|ttf)",
         headers: [
           {
@@ -56,7 +73,6 @@ const nextConfig: NextConfig = {
     ];
   },
 
-  // Production optimizations
   poweredByHeader: false,
   reactStrictMode: true,
 };

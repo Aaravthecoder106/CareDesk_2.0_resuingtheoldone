@@ -2,20 +2,20 @@
  * Shared helpers for API route handlers.
  */
 import { NextRequest, NextResponse } from 'next/server'
-import type { rateLimit } from '@/lib/rate-limit'
+import type { Limiter } from '@/lib/rate-limit'
 
 /** Extract a rate-limit key from the request (userId preferred, falls back to IP). */
 export function rateLimitKey(req: NextRequest, userId?: string | null): string {
   if (userId) return `u:${userId}`
   const forwarded = req.headers.get('x-forwarded-for')
-  const ip = forwarded?.split(',')[0]?.trim() ?? '127.0.0.1'
+  const ip = forwarded?.split(',')[0]?.trim() || req.headers.get('x-real-ip')?.trim() || '127.0.0.1'
   return `ip:${ip}`
 }
 
 /** Apply a rate limiter and return a 429 response if exceeded, or null if ok. */
 export function applyRateLimit(
   req: NextRequest,
-  limiter: ReturnType<typeof rateLimit>,
+  limiter: Limiter,
   userId?: string | null,
 ): NextResponse | null {
   const key = rateLimitKey(req, userId)
@@ -27,7 +27,8 @@ export function applyRateLimit(
         status: 429,
         headers: {
           'Retry-After': String(Math.ceil(result.retryAfterMs / 1000)),
-          'X-RateLimit-Limit': String(limiter.check(key).remaining), // informational
+          'X-RateLimit-Limit': String(result.limit),
+          'X-RateLimit-Remaining': String(result.remaining),
         },
       },
     )
