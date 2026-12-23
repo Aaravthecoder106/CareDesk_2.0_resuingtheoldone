@@ -19,6 +19,6 @@ export async function GET(req: NextRequest) {
       durationMs,
       err: err instanceof Error ? err.message : String(err),
     }, 'Failed to fetch reports')
-    return apiError(err instanceof Error ? err.message : 'Failed to fetch reports')
+    return apiError('Failed to fetch reports')
   }
 }

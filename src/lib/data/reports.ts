@@ -11,39 +11,39 @@ export async function getReports(targetPatientId?: string): Promise<Tables<'repo
 
   const patientId = targetPatientId && targetPatientId !== user.id ? targetPatientId : user.id
 
-  // Native RLS allows reading own reports OR connected family member reports
+  // Native RLS allows reading own reports; for cross-account Care Circle reads,
+  // RLS may silently return [] (with error=null) rather than throwing — so we
+  // explicitly verify the accepted family_members link before using admin client.
+  if (patientId !== user.id) {
+    const admin = createAdminSupabaseClient()
+    const { data: link } = await admin
+      .from('family_members')
+      .select('id')
+      .eq('status', 'accepted')
+      .or(`and(owner_id.eq.${user.id},member_id.eq.${patientId}),and(owner_id.eq.${patientId},member_id.eq.${user.id})`)
+      .maybeSingle()
+
+    if (!link) {
+      throw new Error("Unauthorized to view this patient's reports")
+    }
+
+    const { data: adminData, error: adminErr } = await admin
+      .from('reports')
+      .select('*')
+      .eq('patient_id', patientId)
+      .order('created_at', { ascending: false })
+
+    if (adminErr) throw new Error(`getReports: ${adminErr.message}`)
+    return adminData || []
+  }
+
   const { data, error } = await supabase
     .from('reports')
     .select('*')
     .eq('patient_id', patientId)
     .order('created_at', { ascending: false })
 
-  if (error) {
-    // If native RLS is not yet applied on remote DB, fallback gracefully with Care Circle verification
-    if (patientId !== user.id) {
-      const admin = createAdminSupabaseClient()
-      const { data: link } = await admin
-        .from('family_members')
-        .select('id')
-        .eq('status', 'accepted')
-        .or(`and(owner_id.eq.${user.id},member_id.eq.${patientId}),and(owner_id.eq.${patientId},member_id.eq.${user.id})`)
-        .maybeSingle()
-
-      if (!link) {
-        throw new Error("Unauthorized to view this patient's reports")
-      }
-
-      const { data: adminData } = await admin
-        .from('reports')
-        .select('*')
-        .eq('patient_id', patientId)
-        .order('created_at', { ascending: false })
-
-      return adminData || []
-    }
-    throw new Error(`getReports: ${error.message}`)
-  }
-
+  if (error) throw new Error(`getReports: ${error.message}`)
   return data || []
 }
 
