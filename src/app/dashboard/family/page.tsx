@@ -236,7 +236,7 @@ function FamilyContent() {
 
     if (!confirm(confirmText)) return
     try {
-      const res = await fetch(`/api/family/member?id=${memberId}`, { method: 'DELETE' })
+      const res = await fetch(`/api/family/member?memberId=${encodeURIComponent(memberId)}`, { method: 'DELETE' })
       const data = await res.json()
       if (data.ok) fetchData(false)
     } catch {

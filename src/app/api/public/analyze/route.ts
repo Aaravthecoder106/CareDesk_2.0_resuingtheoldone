@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminSupabaseClient } from '@/lib/supabase/admin'
 import { generateTextWithImages } from '@/lib/ai/gemini'
+import { publicAnalyzeLimiter } from '@/lib/rate-limit'
+import { applyRateLimit } from '@/lib/api-helpers'
 import { logger } from '@/lib/logger'
 import crypto from 'crypto'
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024 // 20 MB
 const GUEST_ID = '__guest__'
+const SAFE_UPLOAD_ID = /^[a-zA-Z0-9_-]{8,80}$/
 
 /**
  * Chunked guest uploads: hosts like Vercel cap request bodies at ~4.5 MB, so
@@ -65,6 +68,10 @@ If a section has no data, use an empty array. For numeric values, use numbers no
 export async function POST(req: NextRequest) {
   const start = Date.now()
   try {
+    // Strict IP-based rate limiting on unauthenticated AI/storage endpoint
+    const rateLimited = applyRateLimit(req, publicAnalyzeLimiter, null)
+    if (rateLimited) return rateLimited
+
     const contentType = req.headers.get('content-type') || ''
 
     // Only accept FormData uploads for the public route (simpler, no presign needed)
@@ -86,7 +93,15 @@ export async function POST(req: NextRequest) {
     const uploadId = req.headers.get('x-upload-id')
 
     if (chunkTotal > 1) {
-      if (!uploadId || !Number.isInteger(chunkIndex) || !Number.isInteger(chunkTotal) || chunkIndex < 0 || chunkIndex >= chunkTotal) {
+      if (
+        !uploadId ||
+        !SAFE_UPLOAD_ID.test(uploadId) ||
+        !Number.isInteger(chunkIndex) ||
+        !Number.isInteger(chunkTotal) ||
+        chunkTotal > 10 ||
+        chunkIndex < 0 ||
+        chunkIndex >= chunkTotal
+      ) {
         return NextResponse.json({ error: 'Invalid chunked upload headers' }, { status: 400 })
       }
 
@@ -131,17 +146,15 @@ export async function POST(req: NextRequest) {
       ;(req as NextRequest & { _reassembledFile?: File })._reassembledFile = reassembledFile
     }
 
-    // Quick health-check: if env vars are missing, return a clear message
+    // Quick health-check: return generic message without leaking env var names
     if (!process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY === 'placeholder') {
-      return NextResponse.json({
-        error: 'AI service not configured. Please set GEMINI_API_KEY in your environment variables.',
-      }, { status: 503 })
+      logger.error({ route: '/api/public/analyze' }, 'GEMINI_API_KEY missing or placeholder')
+      return NextResponse.json({ error: 'Analysis service temporarily unavailable.' }, { status: 503 })
     }
 
     if (!process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY === 'placeholder') {
-      return NextResponse.json({
-        error: 'Database not configured. Please set SUPABASE_SERVICE_ROLE_KEY in your environment variables.',
-      }, { status: 503 })
+      logger.error({ route: '/api/public/analyze' }, 'SUPABASE_SERVICE_ROLE_KEY missing or placeholder')
+      return NextResponse.json({ error: 'Analysis service temporarily unavailable.' }, { status: 503 })
     }
 
     const file = (req as NextRequest & { _reassembledFile?: File })._reassembledFile
@@ -198,9 +211,7 @@ export async function POST(req: NextRequest) {
     } catch (aiErr) {
       const msg = aiErr instanceof Error ? aiErr.message : String(aiErr)
       logger.error({ route: '/api/public/analyze', step: 'ai', err: msg }, 'AI analysis failed')
-      return NextResponse.json({
-        error: `AI analysis failed: ${msg.includes('API key') ? 'Invalid or missing GEMINI_API_KEY' : msg.slice(0, 200)}`,
-      }, { status: 500 })
+      return NextResponse.json({ error: 'AI analysis failed. Please try again shortly.' }, { status: 500 })
     }
 
     // Parse the AI response
@@ -238,11 +249,8 @@ export async function POST(req: NextRequest) {
       })
       if (insertError) {
         if (insertError.code === '42P01') {
-          // Table doesn't exist — tell the user to run the migration
-          logger.error({ route: '/api/public/analyze', step: 'db-insert' }, 'preview_tokens table missing — run migration 0005')
-          return NextResponse.json({
-            error: 'Setup required: run the 0005_preview_tokens.sql migration in your Supabase dashboard. Go to SQL Editor and paste the migration from supabase/migrations/0005_preview_tokens.sql.',
-          }, { status: 500 })
+          logger.error({ route: '/api/public/analyze', step: 'db-insert' }, 'preview_tokens table missing')
+          return NextResponse.json({ error: 'Preview storage temporarily unavailable.' }, { status: 500 })
         }
         logger.error({ route: '/api/public/analyze', step: 'db-insert', err: insertError.message }, 'Preview token insert failed')
       } else {
@@ -274,6 +282,6 @@ export async function POST(req: NextRequest) {
     const durationMs = Date.now() - start
     const msg = err instanceof Error ? err.message : String(err)
     logger.error({ route: '/api/public/analyze', durationMs, err: msg }, 'Guest analysis failed')
-    return NextResponse.json({ error: `Analysis failed: ${msg.slice(0, 200)}` }, { status: 500 })
+    return NextResponse.json({ error: 'Analysis failed. Please try again.' }, { status: 500 })
   }
 }

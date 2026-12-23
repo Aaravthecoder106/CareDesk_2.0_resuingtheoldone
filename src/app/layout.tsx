@@ -20,9 +20,31 @@ const instrumentSerif = Instrument_Serif({
 });
 
 export const metadata: Metadata = {
-  title: "CareDesk — Know they’re okay, even from miles away.",
+  metadataBase: new URL("https://www.caredesk.site"),
+  title: {
+    default: "CareDesk — Know they’re okay, even from miles away.",
+    template: "%s · CareDesk",
+  },
   description:
     "Connected family health monitoring. Pair caregivers and patients in 10 seconds with a Care Code, track vitals and lab trends early, and share calm peace of mind.",
+  openGraph: {
+    type: "website",
+    url: "https://www.caredesk.site",
+    siteName: "CareDesk",
+    title: "CareDesk — Know they’re okay, even from miles away.",
+    description:
+      "Connected family health monitoring. Pair caregivers and patients in 10 seconds with a Care Code and track vitals, lab reports, and alerts in one calm dashboard.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "CareDesk — Know they’re okay, even from miles away.",
+    description:
+      "Connected family health monitoring for caregivers and patients.",
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
 
 export const viewport = {

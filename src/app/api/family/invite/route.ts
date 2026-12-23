@@ -87,6 +87,6 @@ export async function POST(req: NextRequest) {
       durationMs,
       err: err instanceof Error ? err.message : String(err),
     }, 'Family invite failed')
-    return apiError(err instanceof Error ? err.message : 'Invite failed')
+    return apiError('Invite failed')
   }
 }
