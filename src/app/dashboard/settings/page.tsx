@@ -4,11 +4,15 @@ import { useState, useEffect } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { useLanguage } from '@/lib/i18n/language-context'
-import { Shield, Lock, Unlock, Loader2, Trash2, Sparkles } from 'lucide-react'
+import { useAuth, useUser } from '@/components/auth-context'
+import { Shield, Lock, Unlock, Loader2, Trash2, Sparkles, LogOut } from 'lucide-react'
 import { AiOrb } from '@/components/ai-orb'
 
 export default function SettingsPage() {
   const { t } = useLanguage()
+  const { signOut } = useAuth()
+  const { user } = useUser()
+  const [signingOut, setSigningOut] = useState(false)
   const [hasPassword, setHasPassword] = useState(false)
   const [loading, setLoading] = useState(true)
   const [password, setPassword] = useState('')
@@ -79,10 +83,12 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8">
-      <div className="mb-6 sm:mb-8">
-        <h1 className="text-xl font-semibold sm:text-2xl">{t('settings.title')}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+    <div className="p-4 sm:p-6 md:p-10 max-w-[960px] mx-auto">
+      <div className="mb-8">
+        <h1 className="font-serif text-[clamp(2rem,3.4vw,2.85rem)] leading-[1.08] tracking-[-0.025em] text-[#0F172A]">
+          {t('settings.title')}
+        </h1>
+        <p className="mt-1.5 text-[14px] text-[#475569]">
           {t('settings.subtitle')}
         </p>
       </div>
@@ -162,10 +168,32 @@ export default function SettingsPage() {
           <CardHeader>
             <CardTitle className="text-sm font-medium">{t('settings.account.title')}</CardTitle>
           </CardHeader>
-          <CardContent>
-            <p className="text-sm text-muted-foreground">
-              {t('settings.account.desc')}
-            </p>
+          <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-[14px] font-semibold text-[#0F172A]">
+                {user?.fullName || user?.firstName || 'CareDesk Account'}
+              </p>
+              <p className="text-[13px] text-[#64748B]">
+                {user?.email || t('settings.account.desc')}
+              </p>
+            </div>
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={signingOut}
+              className="rounded-full px-5 h-9 w-full sm:w-auto font-semibold"
+              onClick={async () => {
+                setSigningOut(true)
+                try {
+                  await signOut()
+                } finally {
+                  window.location.assign('/sign-in')
+                }
+              }}
+            >
+              {signingOut ? <Loader2 className="mr-2 size-4 animate-spin" /> : <LogOut className="mr-2 size-4" />}
+              {signingOut ? 'Signing out…' : 'Sign out'}
+            </Button>
           </CardContent>
         </Card>
 

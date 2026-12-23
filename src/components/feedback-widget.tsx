@@ -60,10 +60,10 @@ export function FeedbackWidget() {
     <>
       <Button
         onClick={() => setOpen(true)}
-        className="fixed z-40 shadow-lg max-sm:bottom-[max(1rem,env(safe-area-inset-bottom))] max-sm:right-[max(1rem,env(safe-area-inset-right))] bottom-4 right-4 sm:bottom-6 sm:right-6"
+        className="fixed z-40 rounded-full bg-[#0F172A] text-[#FAF8F4] hover:bg-[#1E293B] shadow-[0_12px_28px_rgba(15,23,42,0.2)] px-4 h-10 max-sm:bottom-[max(1rem,env(safe-area-inset-bottom))] max-sm:right-[max(1rem,env(safe-area-inset-right))] bottom-4 right-4 sm:bottom-6 sm:right-6"
       >
-        <MessageCircleHeart className="size-7 sm:mr-2" />
-        <span className="hidden sm:inline text-base">{t('feedback.button')}</span>
+        <MessageCircleHeart className="size-4 text-[#5EEAD4] sm:mr-2" />
+        <span className="hidden sm:inline text-[13px] font-semibold">{t('feedback.button')}</span>
       </Button>
 
       {open && (

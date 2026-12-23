@@ -71,25 +71,28 @@ export default function MessagesPage() {
   const userRole = (user?.role || user?.user_metadata?.elder_care_role || 'caregiver') as 'caregiver' | 'patient'
   const isCaregiver = userRole === 'caregiver'
 
-  const fetchMessages = useCallback(async (showSpinner = true) => {
+  const fetchMessages = useCallback(async (showSpinner = true, retried = false) => {
     if (showSpinner) setLoading(true)
     try {
-      const res = await fetch('/api/messages')
+      const res = await fetch('/api/messages', { cache: 'no-store' })
       if (res.ok) {
         const data = await res.json()
         setCriticalAlerts(data.criticalAlerts || [])
         setDirectMessages(data.directMessages || [])
         setConnectedPartners(data.connectedPartners || [])
 
-        if (data.connectedPartners && data.connectedPartners.length > 0 && !selectedPartnerId) {
-          setSelectedPartnerId(data.connectedPartners[0].connected_user_id)
+        if (data.connectedPartners && data.connectedPartners.length > 0) {
+          setSelectedPartnerId((prev) => prev || data.connectedPartners[0].connected_user_id)
         }
       }
     } catch {
-      console.error('Failed to load messages')
+      // Retry once quickly if an initial navigation prefetch interrupted the request
+      if (!retried) {
+        setTimeout(() => fetchMessages(false, true), 450)
+      }
     }
     if (showSpinner) setLoading(false)
-  }, [selectedPartnerId])
+  }, [])
 
   useEffect(() => {
     fetchMessages()
@@ -142,24 +145,26 @@ export default function MessagesPage() {
   )
 
   return (
-    <div className="p-4 sm:p-5 md:p-8 max-w-[1400px]">
+    <div className="p-4 sm:p-6 md:p-10 max-w-[1320px] mx-auto">
       {/* Header */}
-      <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-bold bg-primary text-white">
-              {isCaregiver ? <Shield className="size-3.5" /> : <Heart className="size-3.5" />}
+          <div className="flex items-center gap-2 mb-2.5">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10.5px] font-bold uppercase tracking-[0.1em] bg-[#0F172A] text-[#FAF8F4]">
+              {isCaregiver ? <Shield className="size-3 text-[#5EEAD4]" /> : <Heart className="size-3 text-[#5EEAD4]" />}
               {isCaregiver ? 'Caregiver Messages' : 'Patient Messages'}
             </span>
             {criticalAlerts.length > 0 && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">
-                <span className="size-1.5 rounded-full bg-rose-600 animate-pulse" />
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200/80">
+                <span className="size-1.5 rounded-full bg-rose-500 animate-pulse" />
                 {criticalAlerts.length} Attention Needed
               </span>
             )}
           </div>
-          <h1 className="text-[22px] sm:text-[26px] font-bold text-deep-navy">Care Messages & Critical AI Alerts</h1>
-          <p className="mt-1 text-[13px] sm:text-[14px] text-on-surface-variant">
+          <h1 className="font-serif text-[clamp(2rem,3.4vw,2.85rem)] leading-[1.08] tracking-[-0.025em] text-[#0F172A]">
+            Care Messages &amp; <span className="italic text-[#0F766E]">Alerts</span>
+          </h1>
+          <p className="mt-1.5 text-[14px] text-[#475569]">
             {isCaregiver
               ? 'Review automated AI attention alerts for connected patients and communicate directly.'
               : 'View health alerts from AI and stay connected with your caregiver.'}
@@ -171,16 +176,16 @@ export default function MessagesPage() {
             variant="outline"
             size="sm"
             onClick={() => fetchMessages(false)}
-            className="flex items-center gap-1.5"
+            className="rounded-full bg-white border-[#0F172A]/[0.12] flex items-center gap-1.5 h-9 px-4"
           >
             <RefreshCw className="size-3.5" />
             <span>Refresh</span>
           </Button>
           <Link
             href="/dashboard/family"
-            className="btn-primary-gradient px-3 py-1.5 rounded-xl text-[13px] font-bold inline-flex items-center gap-1.5"
+            className="bg-[#0F172A] text-[#FAF8F4] hover:bg-[#1E293B] px-4 h-9 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-sm"
           >
-            <Users className="size-3.5" />
+            <Users className="size-3.5 text-[#5EEAD4]" />
             <span>{isCaregiver ? 'Connect Patients' : 'Connect Caregiver'}</span>
           </Link>
         </div>

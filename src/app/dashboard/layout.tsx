@@ -9,12 +9,12 @@ export default function DashboardLayout({
   children: React.ReactNode
 }) {
   return (
-    <div className="flex h-[100dvh] overflow-hidden bg-background">
+    <div className="flex h-[100dvh] overflow-hidden bg-[#FAF8F4] text-[#0F172A]">
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <MobileNav />
-        <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface-container-low/30 overscroll-none">
-          <div className="pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#FAF8F4] cd-grid-pattern">
+          <div className="pb-[max(2rem,env(safe-area-inset-bottom))]">
             {children}
           </div>
         </main>

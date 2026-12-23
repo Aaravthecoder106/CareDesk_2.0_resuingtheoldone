@@ -38,7 +38,7 @@ interface FamilySnapshot {
   data: AnalyticsData
 }
 
-const COLORS = ['#0059bb', '#00E0FF', '#a9c7ff', '#002b5b']
+const COLORS = ['#0F766E', '#0F172A', '#0059BB', '#D97706']
 
 function AnalyticsContent() {
   const { t } = useLanguage()
@@ -127,17 +127,17 @@ function AnalyticsContent() {
   ]
 
   return (
-    <div className="p-4 sm:p-5 md:p-8 max-w-[1400px]">
+    <div className="p-4 sm:p-6 md:p-10 max-w-[1320px] mx-auto">
       {/* Header */}
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-[22px] sm:text-[24px] font-bold text-deep-navy">
-            {isCaregiver ? 'Patient Medical Stats & Biomarkers' : 'Health Analytics & Biomarkers'}
+          <h1 className="font-serif text-[clamp(2rem,3.4vw,2.85rem)] leading-[1.08] tracking-[-0.025em] text-[#0F172A]">
+            {isCaregiver ? <>Patient Medical <span className="italic text-[#0F766E]">Stats</span></> : <>Health Analytics &amp; <span className="italic text-[#0F766E]">Biomarkers</span></>}
           </h1>
-          <p className="mt-1 text-[13px] sm:text-[14px] text-on-surface-variant">
+          <p className="mt-1.5 text-[14px] text-[#475569]">
             {isCaregiver
               ? 'Interactive biomarker tracking, vital trends, and lab results for your connected patients.'
-              : 'Interactive biomarker tracking, medication adherence, and health trends for you and connected patients.'}
+              : 'Interactive biomarker tracking, medication adherence, and health trends.'}
           </p>
         </div>
         {!isCaregiver && viewing === 'me' && (
@@ -267,8 +267,8 @@ function AnalyticsContent() {
           {/* AI Insights */}
           {data?.insights && data.insights.length > 0 && (
             <div className="mb-6 sm:mb-8 glass-panel rounded-xl p-4 sm:p-6 border border-electric-blue/15 ai-glow">
-              <h3 className="text-[15px] sm:text-[16px] font-semibold text-deep-navy mb-2 sm:mb-3 flex items-center gap-2">
-                <span className="material-symbols-outlined text-secondary text-lg" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
+              <h3 className="text-[15px] sm:text-[16px] font-semibold text-[#0F172A] mb-2 sm:mb-3 flex items-center gap-2">
+                <Sparkles className="size-4 text-[#0F766E]" />
                 {viewing !== 'me' && viewingFamily ? `${viewingFamily.name.split(' ')[0]}'s AI Clinical Insights` : t('analytics.aiInsights')}
               </h3>
               <ul className="space-y-1.5 sm:space-y-2">
@@ -309,7 +309,7 @@ function AnalyticsContent() {
                     <XAxis dataKey="name" fontSize={12} tick={{ fill: '#43474f' }} />
                     <YAxis fontSize={12} tick={{ fill: '#43474f' }} />
                     <Tooltip />
-                    <Bar dataKey="value" fill="#0059bb" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="value" fill="#0F766E" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -320,11 +320,11 @@ function AnalyticsContent() {
                 <h3 className="text-[15px] sm:text-[16px] font-semibold text-deep-navy mb-3 sm:mb-4">{t('analytics.labTimeline')}</h3>
                 <ResponsiveContainer width="100%" height={200}>
                   <LineChart data={labChartData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#c4c6d0" />
-                    <XAxis dataKey="date" fontSize={12} tick={{ fill: '#43474f' }} />
-                    <YAxis fontSize={12} tick={{ fill: '#43474f' }} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(15,23,42,0.1)" />
+                    <XAxis dataKey="date" fontSize={12} tick={{ fill: '#475569' }} />
+                    <YAxis fontSize={12} tick={{ fill: '#475569' }} />
                     <Tooltip />
-                    <Line type="monotone" dataKey="value" stroke="#0059bb" strokeWidth={2} />
+                    <Line type="monotone" dataKey="value" stroke="#0F766E" strokeWidth={2.5} dot={{ fill: '#0F766E', r: 4 }} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>

@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useEffect, useCallback, Suspense } from 'react'
-import { BorderBeam } from 'border-beam'
 import { useUser } from '@/components/auth-context'
 import { Button } from '@/components/ui/button'
 import { useLanguage } from '@/lib/i18n/language-context'
@@ -22,13 +21,27 @@ import {
   BarChart3,
   MessageSquare,
   FileText,
-  Sparkles,
-  ArrowRight,
   Info,
+  Link2,
 } from 'lucide-react'
 import { AiOrb } from '@/components/ai-orb'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
+
+/** Safely unwrap JSON-serialized notification bodies so users see readable text */
+function formatAlertBody(raw: string | null): string | null {
+  if (!raw) return null
+  const trimmed = raw.trim()
+  if (trimmed.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(trimmed) as { content?: string; message?: string; text?: string }
+      return parsed.content || parsed.message || parsed.text || null
+    } catch {
+      return raw
+    }
+  }
+  return raw
+}
 
 interface FamilyMember {
   id: string
@@ -206,7 +219,7 @@ function FamilyContent() {
       if (data.ok) {
         setMessage(`Connected successfully! You are now paired. Shared medical stats, AI health consults, and care messages are unlocked.`)
         setAcceptCode('')
-        fetchData(false)
+        await fetchData(false)
       } else {
         setMessage(data.error || 'Failed to connect with code')
       }
@@ -267,34 +280,34 @@ function FamilyContent() {
   }
 
   return (
-    <div className="p-4 sm:p-5 md:p-8 max-w-[1400px]">
+    <div className="p-4 sm:p-6 md:p-10 max-w-[1320px] mx-auto">
       {/* Header */}
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-bold bg-primary text-white">
-              {isCaregiver ? <Shield className="size-3.5" /> : <Heart className="size-3.5" />}
-              {isCaregiver ? 'Caregiver Command Hub' : 'Patient Health Profile'}
+          <div className="flex items-center gap-2 mb-2.5">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10.5px] font-bold uppercase tracking-[0.1em] bg-[#0F172A] text-[#FAF8F4]">
+              {isCaregiver ? <Shield className="size-3 text-[#5EEAD4]" /> : <Heart className="size-3 text-[#5EEAD4]" />}
+              {isCaregiver ? 'Caregiver Hub' : 'Patient Profile'}
             </span>
           </div>
-          <h1 className="text-[22px] sm:text-[26px] font-bold text-deep-navy">
-            {isCaregiver ? 'connect your patients you want to care' : 'connect your caregiver'}
+          <h1 className="font-serif text-[clamp(2rem,3.4vw,2.85rem)] leading-[1.08] tracking-[-0.025em] text-[#0F172A]">
+            {isCaregiver ? 'Connect Your Patients' : 'Connect Your Caregiver'}
           </h1>
-          <p className="mt-1 text-[14px] text-on-surface-variant">
+          <p className="mt-2 text-[14px] text-[#475569] max-w-2xl">
             {isCaregiver
-              ? 'Caregivers can connect multiple patients to monitor health vitals, review lab panels, and receive AI critical alerts.'
-              : 'Patients can connect 1 caregiver to share lab results, monitor vital trends, and coordinate care.'}
+              ? 'Link multiple patients using a Care Code to monitor vitals, review lab panels, and receive AI attention alerts.'
+              : 'Pair with 1 trusted caregiver to share lab results, track vital trends, and coordinate care.'}
           </p>
         </div>
 
         {!patientAlreadyHasCaregiver && (
           <div className="flex items-center gap-2.5">
-            <Button onClick={handleGenerateQuickCareCode} disabled={inviting} className="btn-primary-gradient w-full sm:w-auto">
-              {inviting ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Ticket className="mr-2 size-4" />}
+            <Button onClick={handleGenerateQuickCareCode} disabled={inviting} className="rounded-full bg-[#0F172A] text-[#FAF8F4] hover:bg-[#1E293B] px-5 h-10 font-semibold w-full sm:w-auto">
+              {inviting ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Ticket className="mr-2 size-4 text-[#5EEAD4]" />}
               Generate Care Code
             </Button>
-            <Button variant="outline" onClick={() => setShowInviteModal(true)} className="border-outline-variant/60 hidden sm:inline-flex">
-              <Mail className="mr-2 size-4 text-on-surface-variant" />
+            <Button variant="outline" onClick={() => setShowInviteModal(true)} className="rounded-full border-[#0F172A]/[0.15] bg-white hover:bg-[#FAF8F4] px-4 h-10 hidden sm:inline-flex">
+              <Mail className="mr-2 size-4 text-[#475569]" />
               Email Invite
             </Button>
           </div>
@@ -339,134 +352,132 @@ function FamilyContent() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 mb-8">
           {/* Left: Enter Care Code to Pair */}
           <div className="lg:col-span-6 h-full">
-            <BorderBeam size="md" colorVariant="ocean" strength={0.7} theme="light">
-              <div className="glass-panel-strong rounded-2xl p-5 sm:p-6 border-2 border-electric-blue/40 flex flex-col justify-between h-full">
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
-                      <span className="material-symbols-outlined text-electric-blue text-xl" style={{ fontVariationSettings: "'FILL' 1" }}>
-                        sports_esports
-                      </span>
-                      <h3 className="text-[17px] font-bold text-deep-navy">
-                        {isCaregiver ? 'connect your patients you want to care' : 'connect your caregiver'}
-                      </h3>
-                    </div>
-                    <span className="text-[11px] font-bold tracking-wider uppercase text-secondary bg-secondary/10 px-2 py-0.5 rounded-full">
-                      Instant Pairing
+            <div className="rounded-3xl bg-white p-6 border border-[#0F172A]/[0.09] shadow-[0_10px_30px_rgba(15,23,42,0.04)] flex flex-col justify-between h-full">
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="size-9 rounded-xl bg-[#0F766E]/10 flex items-center justify-center">
+                      <Link2 className="size-4 text-[#0F766E]" />
                     </span>
+                    <h3 className="font-serif text-[24px] text-[#0F172A]">
+                      {isCaregiver ? 'Enter a Patient Code' : 'Enter a Caregiver Code'}
+                    </h3>
                   </div>
-                  <p className="text-[13px] text-on-surface-variant mb-4 leading-relaxed">
-                    {isCaregiver
-                      ? 'Have a Care Code from a patient? Enter it below to link in 10 seconds:'
-                      : 'Have a Care Code from your caregiver? Enter it below to connect your caregiver in 10 seconds:'}
-                  </p>
-
-                  <div className="space-y-3">
-                    <div className="relative">
-                      <input
-                        type="text"
-                        value={acceptCode}
-                        onChange={(e) => setAcceptCode(e.target.value.toUpperCase())}
-                        onKeyDown={(e) => e.key === 'Enter' && handleAcceptCode()}
-                        placeholder="e.g. CARE-782"
-                        className="w-full text-center tracking-[0.2em] font-mono font-bold text-[18px] sm:text-[20px] rounded-xl bg-white/80 border-2 border-outline-variant/60 focus:border-secondary px-4 py-3 text-deep-navy outline-none uppercase shadow-inner"
-                      />
-                    </div>
-                    <Button
-                      onClick={handleAcceptCode}
-                      disabled={accepting || !acceptCode.trim()}
-                      className="w-full btn-primary-gradient py-3 text-[14px] font-bold flex items-center justify-center gap-2"
-                    >
-                      {accepting ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
-                      Connect & Pair Now
-                    </Button>
-                  </div>
+                  <span className="text-[10.5px] font-bold tracking-[0.08em] uppercase text-[#0F766E] bg-[#0F766E]/10 px-2.5 py-1 rounded-full">
+                    Instant Pairing
+                  </span>
                 </div>
-                <p className="text-[11px] text-on-surface-variant/70 text-center mt-3">
-                  Pairing grants shared access to lab results, vitals trends, and AI care messages.
+                <p className="text-[13.5px] text-[#475569] mb-5 leading-relaxed">
+                  {isCaregiver
+                    ? 'Have a Care Code from a patient? Enter it below to link in 10 seconds:'
+                    : 'Have a Care Code from your caregiver? Enter it below to pair in 10 seconds:'}
                 </p>
+
+                <div className="space-y-3">
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value={acceptCode}
+                      onChange={(e) => setAcceptCode(e.target.value.toUpperCase())}
+                      onKeyDown={(e) => e.key === 'Enter' && handleAcceptCode()}
+                      placeholder="e.g. CARE-782"
+                      className="w-full text-center tracking-[0.2em] font-mono font-bold text-[19px] sm:text-[21px] rounded-2xl bg-[#FAF8F4] border border-[#0F172A]/[0.15] focus:bg-white focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/15 px-4 py-3 text-[#0F172A] outline-none uppercase"
+                    />
+                  </div>
+                  <Button
+                    onClick={handleAcceptCode}
+                    disabled={accepting || !acceptCode.trim()}
+                    className="w-full rounded-full bg-[#0F172A] hover:bg-[#1E293B] text-[#FAF8F4] h-11 text-[14px] font-semibold flex items-center justify-center gap-2"
+                  >
+                    {accepting ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4 text-[#5EEAD4]" />}
+                    Connect &amp; Pair Now
+                  </Button>
+                </div>
               </div>
-            </BorderBeam>
+              <p className="text-[11.5px] text-[#64748B] text-center mt-4">
+                Pairing grants shared access to lab results, vital trends, and direct care messages.
+              </p>
+            </div>
           </div>
 
           {/* Right: Active / Generated Care Code Display */}
           <div className="lg:col-span-6 h-full">
-            <BorderBeam size="md" colorVariant="ocean" strength={0.7} theme="light">
-              <div className="glass-panel rounded-2xl p-5 sm:p-6 border border-white flex flex-col justify-between h-full">
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
-                      <Ticket className="size-5 text-secondary" />
-                      <h3 className="text-[17px] font-bold text-deep-navy">Your Care Code</h3>
-                    </div>
-                    <span className="text-[11px] font-bold tracking-wider uppercase text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
-                      Ready to Share
+            <div className="rounded-3xl bg-gradient-to-br from-[#EEF4F2] via-white to-[#F7F4ED] p-6 border border-[#0F172A]/[0.08] shadow-[0_10px_30px_rgba(15,23,42,0.04)] flex flex-col justify-between h-full">
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="size-9 rounded-xl bg-[#0F172A] flex items-center justify-center">
+                      <Ticket className="size-4 text-[#5EEAD4]" />
                     </span>
+                    <h3 className="font-serif text-[24px] text-[#0F172A]">Your Care Code</h3>
                   </div>
-                  <p className="text-[13px] text-on-surface-variant mb-4 leading-relaxed">
-                    {isCaregiver
-                      ? 'Share this code with the patients you want to care for:'
-                      : 'Share this code with your caregiver to connect:'}
-                  </p>
+                  <span className="text-[10.5px] font-bold tracking-[0.08em] uppercase text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-1 rounded-full">
+                    Ready to Share
+                  </span>
+                </div>
+                <p className="text-[13.5px] text-[#475569] mb-5 leading-relaxed">
+                  {isCaregiver
+                    ? 'Share this code with the patients you want to care for:'
+                    : 'Share this code with your caregiver to connect:'}
+                </p>
 
-                  {activeCareCode || invites[0]?.token ? (
-                    <div className="space-y-3">
-                      <div className="bg-surface-container rounded-2xl p-4 flex items-center justify-between border border-secondary/20 shadow-sm">
-                        <div>
-                          <span className="text-[11px] text-on-surface-variant font-medium block">Active Room Code</span>
-                          <span className="text-[22px] sm:text-[24px] font-mono font-extrabold tracking-wider text-deep-navy">
-                            {activeCareCode || invites[0]?.token}
-                          </span>
-                        </div>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleCopyCode(activeCareCode || invites[0]?.token, 'main')}
-                          className="border-outline-variant/60 font-semibold"
-                        >
-                          <Copy className="mr-1.5 size-3.5" />
-                          {copiedId === 'main' ? 'Copied!' : 'Copy Code'}
-                        </Button>
+                {activeCareCode || invites[0]?.token ? (
+                  <div className="space-y-3">
+                    <div className="bg-white rounded-2xl p-4 flex items-center justify-between border border-[#0F766E]/25 shadow-2xs">
+                      <div>
+                        <span className="text-[11px] text-[#64748B] font-medium block">Active Room Code</span>
+                        <span className="text-[22px] sm:text-[26px] font-mono font-extrabold tracking-wider text-[#0F172A]">
+                          {activeCareCode || invites[0]?.token}
+                        </span>
                       </div>
-
-                      <div className="grid grid-cols-2 gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleShareWhatsApp(activeCareCode || invites[0]?.token)}
-                          className="border-green-500/30 text-green-700 hover:bg-green-50/60 font-semibold text-[13px]"
-                        >
-                          <MessageCircle className="mr-1.5 size-3.5" />
-                          WhatsApp
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleShareSMS(activeCareCode || invites[0]?.token)}
-                          className="border-blue-500/30 text-blue-700 hover:bg-blue-50/60 font-semibold text-[13px]"
-                        >
-                          <Share2 className="mr-1.5 size-3.5" />
-                          SMS
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-center justify-center py-6 text-center bg-surface-container-low/50 rounded-2xl border border-dashed border-outline-variant/60">
-                      <Ticket className="size-8 text-on-surface-variant/40 mb-2" />
-                      <p className="text-[13px] text-on-surface-variant mb-3">No active Care Code generated yet</p>
-                      <Button size="sm" onClick={handleGenerateQuickCareCode} disabled={inviting} className="btn-primary-gradient">
-                        Generate Care Code in 1 Click
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleCopyCode(activeCareCode || invites[0]?.token, 'main')}
+                        className="rounded-full border-[#0F172A]/[0.12] font-semibold"
+                      >
+                        <Copy className="mr-1.5 size-3.5" />
+                        {copiedId === 'main' ? 'Copied!' : 'Copy Code'}
                       </Button>
                     </div>
-                  )}
-                </div>
 
-                <div className="mt-3 flex items-center gap-1.5 text-[11px] text-on-surface-variant/70">
-                  <span className="size-1.5 rounded-full bg-emerald-500 inline-block" />
-                  <span>Codes connect accounts in 10 seconds.</span>
-                </div>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleShareWhatsApp(activeCareCode || invites[0]?.token)}
+                        className="rounded-full border-emerald-500/30 bg-white text-emerald-700 hover:bg-emerald-50 font-semibold text-[13px] h-9"
+                      >
+                        <MessageCircle className="mr-1.5 size-3.5" />
+                        WhatsApp
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleShareSMS(activeCareCode || invites[0]?.token)}
+                        className="rounded-full border-[#0F172A]/[0.12] bg-white text-[#0F172A] hover:bg-[#FAF8F4] font-semibold text-[13px] h-9"
+                      >
+                        <Share2 className="mr-1.5 size-3.5" />
+                        SMS
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center justify-center py-7 text-center bg-white/80 rounded-2xl border border-dashed border-[#0F172A]/20">
+                    <Ticket className="size-8 text-[#94A3B8] mb-2" />
+                    <p className="text-[13px] text-[#64748B] mb-3">No active Care Code generated yet</p>
+                    <Button size="sm" onClick={handleGenerateQuickCareCode} disabled={inviting} className="rounded-full bg-[#0F172A] hover:bg-[#1E293B] text-[#FAF8F4] px-4 h-9 font-semibold">
+                      Generate Care Code in 1 Click
+                    </Button>
+                  </div>
+                )}
               </div>
-            </BorderBeam>
+
+              <div className="mt-4 flex items-center gap-1.5 text-[11.5px] text-[#64748B]">
+                <span className="size-1.5 rounded-full bg-emerald-500 inline-block" />
+                <span>Codes pair accounts instantly and securely.</span>
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -518,17 +529,20 @@ function FamilyContent() {
                 </span>
               </h2>
               <div className="space-y-2">
-                {notifications.slice(0, 5).map((n) => (
-                  <div key={n.id} className="glass-panel rounded-xl p-3.5 flex items-center justify-between border border-secondary/20">
-                    <div className="min-w-0 pr-3">
-                      <p className="text-[13px] font-semibold text-deep-navy">{n.title}</p>
-                      {n.body && <p className="text-[12px] text-on-surface-variant truncate">{n.body}</p>}
+                {notifications.slice(0, 5).map((n) => {
+                  const cleanBody = formatAlertBody(n.body)
+                  return (
+                    <div key={n.id} className="rounded-2xl bg-white p-4 flex items-center justify-between border border-[#0F172A]/[0.08] shadow-2xs">
+                      <div className="min-w-0 pr-3">
+                        <p className="text-[13.5px] font-semibold text-[#0F172A]">{n.title}</p>
+                        {cleanBody && <p className="text-[12.5px] text-[#475569] truncate mt-0.5">{cleanBody}</p>}
+                      </div>
+                      <Button variant="ghost" size="sm" onClick={() => handleMarkRead(n.id)} className="shrink-0 hover:bg-[#FAF8F4] text-xs rounded-full">
+                        <Check className="mr-1 size-3 text-emerald-600" /> Dismiss
+                      </Button>
                     </div>
-                    <Button variant="ghost" size="sm" onClick={() => handleMarkRead(n.id)} className="shrink-0 hover:bg-surface-container text-xs">
-                      <Check className="mr-1 size-3 text-emerald-600" /> Dismiss
-                    </Button>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             </div>
           )}

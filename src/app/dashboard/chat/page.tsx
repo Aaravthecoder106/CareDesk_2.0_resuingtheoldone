@@ -1,10 +1,9 @@
 'use client'
 
 import { useState, useRef, useEffect, useCallback, Suspense } from 'react'
-import { BorderBeam } from 'border-beam'
 import { Button } from '@/components/ui/button'
 import { useLanguage } from '@/lib/i18n/language-context'
-import { Send, Trash2, Loader2, ImagePlus, X, Users, Sparkles, Shield, User, Heart } from 'lucide-react'
+import { Send, Trash2, ImagePlus, X, Users, Sparkles, Heart } from 'lucide-react'
 import { Markdown } from '@/components/markdown'
 import { AiOrb } from '@/components/ai-orb'
 import { useSearchParams } from 'next/navigation'
@@ -237,22 +236,22 @@ function ChatContent() {
   ]
 
   return (
-    <div className="flex h-full min-h-0 flex-col p-4 sm:p-5 md:p-8 max-w-[1400px]">
+    <div className="flex h-full min-h-0 flex-col p-4 sm:p-6 md:p-10 max-w-[1320px] mx-auto">
       {/* Header */}
-      <div className="mb-3 sm:mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-4 sm:mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-[22px] sm:text-[24px] font-bold text-deep-navy">
-            {isCaregiver ? 'Patient Health AI Consult' : 'CareDesk AI Health Consult'}
+          <h1 className="font-serif text-[clamp(2rem,3.4vw,2.75rem)] leading-[1.08] tracking-[-0.025em] text-[#0F172A]">
+            {isCaregiver ? <>Patient Health <span className="italic text-[#0F766E]">AI Consult</span></> : <>CareDesk <span className="italic text-[#0F766E]">AI Consult</span></>}
           </h1>
-          <p className="mt-1 text-[13px] sm:text-[14px] text-on-surface-variant">
+          <p className="mt-1 text-[13.5px] sm:text-[14px] text-[#475569]">
             {isCaregiver
-              ? 'Ask clinical and daily care questions regarding your connected patient, grounded in verified medical records and lab reports.'
-              : 'Ask clinical and daily care questions grounded in verified medical records and lab reports.'}
+              ? 'Ask clinical and daily care questions grounded in your connected patient’s verified medical records.'
+              : 'Ask questions grounded in your uploaded lab reports and prescriptions.'}
           </p>
         </div>
         {messages.length > 0 && (
-          <Button variant="ghost" size="sm" onClick={handleClear} className="self-start sm:self-auto hover:bg-destructive/10">
-            <Trash2 className="mr-2 size-4 text-destructive" />
+          <Button variant="ghost" size="sm" onClick={handleClear} className="self-start sm:self-auto rounded-full hover:bg-rose-50 text-rose-700">
+            <Trash2 className="mr-2 size-4" />
             {t('chat.clear')}
           </Button>
         )}
@@ -308,19 +307,17 @@ function ChatContent() {
       {/* Active Context Banner */}
       {activePatient && selectedPatientId !== 'me' && (
         <div className="mb-3">
-          <BorderBeam size="line" colorVariant="ocean" strength={0.8} theme="light">
-            <div className="glass-panel rounded-xl px-3.5 py-2 border border-secondary/30 bg-secondary/5 flex items-center justify-between animate-fadeIn">
-              <div className="flex items-center gap-2 text-[12px] text-deep-navy">
-                <Sparkles className="size-3.5 text-secondary shrink-0" />
-                <span>
-                  Consulting AI regarding <strong>{activePatient.display_name}</strong> ({activePatient.relation || 'Connected Patient'}). Verified medical reports, labs & medications are referenced.
-                </span>
-              </div>
-              <span className="text-[10px] font-bold tracking-wider uppercase text-secondary bg-secondary/10 px-2 py-0.5 rounded-full shrink-0">
-                Caregiver Mode
+          <div className="rounded-2xl px-4 py-2.5 border border-[#0F766E]/20 bg-[#0F766E]/[0.06] flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-[12.5px] text-[#0F172A]">
+              <Sparkles className="size-3.5 text-[#0F766E] shrink-0" />
+              <span>
+                Consulting AI regarding <strong>{activePatient.display_name}</strong> ({activePatient.relation || 'Connected Patient'}). Verified reports, labs &amp; meds are referenced.
               </span>
             </div>
-          </BorderBeam>
+            <span className="text-[10px] font-bold tracking-[0.08em] uppercase text-[#0F766E] bg-white px-2.5 py-0.5 rounded-full border border-[#0F766E]/20 shrink-0">
+              Caregiver Mode
+            </span>
+          </div>
         </div>
       )}
 

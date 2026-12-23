@@ -1,6 +1,5 @@
 'use client'
 
-import { BorderBeam } from 'border-beam'
 import { useLanguage } from '@/lib/i18n/language-context'
 import {
   FolderOpen,
@@ -12,7 +11,6 @@ import {
   Ticket,
   ArrowRight,
   Heart,
-  Activity,
   AlertTriangle,
   Mail,
   CheckCircle2,
@@ -118,34 +116,34 @@ export function DashboardContent({
       ]
 
   return (
-    <div className="p-4 sm:p-5 md:p-8 max-w-[1400px]">
+    <div className="p-4 sm:p-6 md:p-10 max-w-[1320px] mx-auto">
       {/* Header */}
-      <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="mb-8 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-[11px] font-bold bg-primary text-white tracking-wide uppercase">
-              {isCaregiver ? 'Caregiver Command Hub' : 'Patient Health Profile'}
+          <div className="flex flex-wrap items-center gap-2 mb-2.5">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10.5px] font-bold bg-[#0F172A] text-[#FAF8F4] tracking-[0.1em] uppercase">
+              {isCaregiver ? 'Caregiver Hub' : 'Patient Profile'}
             </span>
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">
-              <span className="size-1.5 rounded-full bg-emerald-600 animate-pulse" />
-              Connected & Synced
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+              <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              Connected &amp; Synced
             </span>
           </div>
-          <h1 className="text-[24px] sm:text-[26px] font-bold text-deep-navy">
-            {t('dashboard.welcome')}{firstName ? `, ${firstName}` : ''}
+          <h1 className="font-serif text-[clamp(2.1rem,3.6vw,3rem)] leading-[1.06] tracking-[-0.025em] text-[#0F172A]">
+            {t('dashboard.welcome')}{firstName ? <>, <span className="italic text-[#0F766E]">{firstName}</span></> : ''}
           </h1>
-          <p className="mt-1 text-[13px] sm:text-[14px] text-on-surface-variant">
+          <p className="mt-2 text-[14px] sm:text-[15px] text-[#475569] max-w-2xl leading-relaxed">
             {isCaregiver
-              ? 'Your connected caregiver health command center. Review live vitals, shared medical records, and AI care recommendations.'
-              : 'Your health records and vital biomarker trends. Connected with your caregiver for continuous care.'}
+              ? 'Your connected care command center. Review live vitals, shared medical records, and grounded AI alerts.'
+              : 'Your health records and vital trends — quietly synced with your caregiver.'}
           </p>
         </div>
 
         <Link
           href="/dashboard/family"
-          className="btn-primary-gradient px-4 py-2.5 rounded-xl text-[13px] font-bold inline-flex items-center gap-2 self-start sm:self-auto shadow-sm"
+          className="inline-flex items-center gap-2 rounded-full bg-[#0F172A] text-[#FAF8F4] hover:bg-[#1E293B] px-5 py-2.5 text-[13px] font-semibold self-start sm:self-auto shadow-sm transition-all"
         >
-          <Ticket className="size-4" />
+          <Ticket className="size-4 text-[#5EEAD4]" />
           <span>Care Code Pairing</span>
         </Link>
       </div>
@@ -238,43 +236,41 @@ export function DashboardContent({
 
       {/* Featured Pairing Banner */}
       <div className="mb-8">
-        <BorderBeam size="md" colorVariant="ocean" strength={0.7} theme="light">
-          <div className="glass-panel-strong rounded-2xl p-5 sm:p-6 border border-electric-blue/30 bg-gradient-to-r from-secondary/10 via-white/80 to-electric-blue/10 shadow-sm relative overflow-hidden">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
-              <div className="space-y-1.5 max-w-2xl">
-                <div className="flex items-center gap-2 text-secondary font-bold text-[12px] uppercase tracking-wider">
-                  <Sparkles className="size-4" />
-                  <span>Instant Game-Style Invite & Connect</span>
-                </div>
-                <h2 className="text-[17px] sm:text-[19px] font-bold text-deep-navy">
-                  Keep Caregivers & Patients In Complete Sync
-                </h2>
-                <p className="text-[13px] sm:text-[14px] text-on-surface-variant leading-relaxed">
-                  Generate a friendly 6-character Care Code (e.g. <code className="font-mono font-bold text-deep-navy">CARE-782</code>) to connect caregivers and patients in 10 seconds. Unlocks shared blood panels, prescription alerts, and AI health consults.
-                </p>
+        <div className="rounded-3xl p-6 sm:p-7 border border-[#0F172A]/[0.08] bg-gradient-to-br from-[#EEF4F2] via-white to-[#F7F4ED] shadow-[0_10px_30px_rgba(15,23,42,0.04)] relative overflow-hidden">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 relative z-10">
+            <div className="space-y-1.5 max-w-2xl">
+              <div className="flex items-center gap-2 text-[#0F766E] font-bold text-[11px] uppercase tracking-[0.12em]">
+                <Sparkles className="size-3.5" />
+                <span>10-Second Care Code Pairing</span>
               </div>
+              <h2 className="font-serif text-[26px] sm:text-[30px] leading-[1.12] text-[#0F172A]">
+                Keep caregivers &amp; patients in complete sync.
+              </h2>
+              <p className="text-[13.5px] sm:text-[14.5px] text-[#475569] leading-relaxed">
+                Generate a human-friendly Care Code (like <code className="font-mono font-semibold text-[#0F172A] bg-white px-1.5 py-0.5 rounded border border-[#0F172A]/10">CARE-782</code>) to connect in seconds and unlock shared lab panels, alerts, and grounded AI consults.
+              </p>
+            </div>
 
-              <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <Link
+                href="/dashboard/family"
+                className="bg-[#0F172A] text-[#FAF8F4] hover:bg-[#1E293B] px-5 py-2.5 rounded-full text-[13px] font-semibold transition-all inline-flex items-center gap-2 shadow-sm"
+              >
+                <Users className="size-4 text-[#5EEAD4]" />
+                <span>{isCaregiver ? 'Connect Patients' : 'Connect Caregiver'}</span>
+              </Link>
+              {!isCaregiver && (
                 <Link
-                  href="/dashboard/family"
-                  className="bg-primary text-white hover:bg-primary/90 px-4 py-2.5 rounded-xl text-[13px] font-bold transition-all inline-flex items-center gap-2 shadow-sm"
+                  href="/dashboard/chat"
+                  className="bg-white hover:bg-[#FAF8F4] text-[#0F172A] border border-[#0F172A]/[0.12] px-5 py-2.5 rounded-full text-[13px] font-semibold transition-all inline-flex items-center gap-2"
                 >
-                  <Users className="size-4" />
-                  <span>{isCaregiver ? 'Connect Patients' : 'Connect Caregiver'}</span>
+                  <MessageSquare className="size-4 text-[#0F766E]" />
+                  <span>Ask AI Consult</span>
                 </Link>
-                {!isCaregiver && (
-                  <Link
-                    href="/dashboard/chat"
-                    className="bg-white/80 hover:bg-white text-deep-navy border border-outline-variant/60 px-4 py-2.5 rounded-xl text-[13px] font-bold transition-all inline-flex items-center gap-2"
-                  >
-                    <MessageSquare className="size-4 text-secondary" />
-                    <span>Ask AI Consult</span>
-                  </Link>
-                )}
-              </div>
+              )}
             </div>
           </div>
-        </BorderBeam>
+        </div>
       </div>
 
       {/* Connected Patients Health Monitoring (Caregivers Only) */}
@@ -313,18 +309,26 @@ export function DashboardContent({
               {connectedPatients.map((patient) => {
                 const displayName = patient.display_name || 'Connected Patient'
                 const patientId = patient.connected_user_id || patient.member_id
+                const initials =
+                  displayName
+                    .split(' ')
+                    .map((p) => p[0])
+                    .filter(Boolean)
+                    .slice(0, 2)
+                    .join('')
+                    .toUpperCase() || 'PT'
 
                 return (
-                  <div key={patient.id} className="glass-panel-strong rounded-2xl p-5 border border-white shadow-sm flex flex-col justify-between">
+                  <div key={patient.id} className="rounded-2xl bg-white p-5 border border-[#0F172A]/[0.08] shadow-[0_8px_24px_rgba(15,23,42,0.03)] flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between mb-3">
-                        <div className="flex items-center gap-2.5">
-                          <div className="size-9 rounded-full bg-secondary/15 flex items-center justify-center font-bold text-secondary text-xs border border-secondary/20">
-                            PT
+                        <div className="flex items-center gap-3">
+                          <div className="size-10 rounded-xl bg-[#0F172A] flex items-center justify-center font-serif text-[16px] text-[#FAF8F4]">
+                            {initials}
                           </div>
                           <div>
-                            <h4 className="text-[14px] font-bold text-deep-navy">{displayName}</h4>
-                            <span className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
+                            <h4 className="text-[14.5px] font-semibold text-[#0F172A]">{displayName}</h4>
+                            <span className="text-[11px] text-emerald-700 font-semibold flex items-center gap-1">
                               <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
                               Active Monitoring
                             </span>
@@ -333,18 +337,18 @@ export function DashboardContent({
                       </div>
                     </div>
 
-                    <div className="pt-3 border-t border-outline-variant/20 grid grid-cols-2 gap-2 text-[12px]">
+                    <div className="pt-3 border-t border-[#0F172A]/[0.06] grid grid-cols-2 gap-2 text-[12px]">
                       <Link
                         href={`/dashboard/chat?patient=${patientId}`}
-                        className="px-2.5 py-1.5 rounded-lg bg-primary text-white font-semibold text-center hover:bg-primary/90 flex items-center justify-center gap-1.5 shadow-2xs"
+                        className="px-2.5 py-2 rounded-xl bg-[#0F172A] text-[#FAF8F4] font-semibold text-center hover:bg-[#1E293B] flex items-center justify-center gap-1.5 transition-colors"
                       >
-                        <Sparkles className="size-3.5" />
+                        <Sparkles className="size-3.5 text-[#5EEAD4]" />
                         <span>Ask AI</span>
                       </Link>
 
                       <Link
                         href={`/dashboard/analytics?view=${patientId}`}
-                        className="px-2.5 py-1.5 rounded-lg bg-secondary/10 text-secondary font-semibold text-center hover:bg-secondary/20 flex items-center justify-center gap-1.5"
+                        className="px-2.5 py-2 rounded-xl bg-[#0F766E]/10 text-[#0F766E] font-semibold text-center hover:bg-[#0F766E]/15 flex items-center justify-center gap-1.5 transition-colors"
                       >
                         <BarChart3 className="size-3.5" />
                         <span>Medical Stats</span>
@@ -352,15 +356,15 @@ export function DashboardContent({
 
                       <Link
                         href={`/dashboard/reports?patientId=${patientId}`}
-                        className="px-2.5 py-1.5 rounded-lg bg-surface-container text-deep-navy font-semibold text-center hover:bg-surface-container-high flex items-center justify-center gap-1.5"
+                        className="px-2.5 py-2 rounded-xl bg-[#F4F0E8] text-[#0F172A] font-semibold text-center hover:bg-[#EDE7DC] flex items-center justify-center gap-1.5 transition-colors"
                       >
-                        <FolderOpen className="size-3.5" />
+                        <FolderOpen className="size-3.5 text-[#475569]" />
                         <span>Reports</span>
                       </Link>
 
                       <Link
                         href="/dashboard/messages"
-                        className="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 font-semibold text-center hover:bg-rose-100 flex items-center justify-center gap-1.5 border border-rose-200/60"
+                        className="px-2.5 py-2 rounded-xl bg-rose-50 text-rose-700 font-semibold text-center hover:bg-rose-100 flex items-center justify-center gap-1.5 border border-rose-200/70 transition-colors"
                       >
                         <Mail className="size-3.5" />
                         <span>Messages</span>
@@ -378,24 +382,24 @@ export function DashboardContent({
       <div className={`grid gap-4 sm:grid-cols-2 ${isCaregiver ? 'lg:grid-cols-3' : 'lg:grid-cols-5'}`}>
         {quickActions.map((action) => (
           <Link key={action.href} href={action.href} className="block group">
-            <div className="glass-panel organic-radius p-5 transition-all duration-200 hover:-translate-y-1 hover:shadow-lg active:scale-[0.98] active:ring-2 active:ring-secondary/40 cursor-pointer h-full select-none group-hover:border-secondary/30 flex flex-col justify-between">
+            <div className="rounded-2xl bg-white border border-[#0F172A]/[0.08] p-5 shadow-[0_6px_24px_rgba(15,23,42,0.03)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#0F766E]/40 hover:shadow-[0_14px_30px_rgba(15,23,42,0.06)] active:scale-[0.99] cursor-pointer h-full select-none flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between mb-4">
-                  <div className={`w-12 h-12 rounded-2xl ${action.bg} flex items-center justify-center transition-transform duration-200 group-hover:scale-110`}>
-                    <action.icon className={`size-6 ${action.color}`} />
+                  <div className={`w-11 h-11 rounded-xl ${action.bg} flex items-center justify-center transition-transform duration-200 group-hover:scale-105`}>
+                    <action.icon className={`size-5 ${action.color}`} />
                   </div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-secondary bg-secondary/10 px-2 py-0.5 rounded-full">
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#0F766E] bg-[#0F766E]/[0.08] px-2.5 py-0.5 rounded-full">
                     {action.badge}
                   </span>
                 </div>
-                <h3 className="text-[15px] font-bold text-deep-navy mb-1.5">{action.title}</h3>
-                <p className="text-[12px] text-on-surface-variant leading-[19px]">
+                <h3 className="text-[15px] font-semibold text-[#0F172A] mb-1.5">{action.title}</h3>
+                <p className="text-[12.5px] text-[#64748B] leading-[1.5]">
                   {action.description}
                 </p>
               </div>
 
-              <div className="mt-4 pt-3 border-t border-outline-variant/20 flex items-center gap-1 text-[12px] font-semibold text-secondary group-hover:translate-x-1 transition-transform">
-                <span>Access</span>
+              <div className="mt-4 pt-3 border-t border-[#0F172A]/[0.06] flex items-center gap-1 text-[12px] font-semibold text-[#0F766E] group-hover:translate-x-0.5 transition-transform">
+                <span>Open</span>
                 <ArrowRight className="size-3.5" />
               </div>
             </div>

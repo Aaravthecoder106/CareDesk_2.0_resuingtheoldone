@@ -14,7 +14,6 @@ import {
   BarChart3,
   Users,
   Settings,
-  Sparkles,
   Menu,
   X,
   Mail,
@@ -55,7 +54,7 @@ export function MobileNav() {
   return (
     <>
       {/* Top bar for mobile */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-outline-variant/40 glass-panel-strong lg:hidden pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-[#0F172A]/[0.08] bg-[#FAF8F4]/90 backdrop-blur-xl lg:hidden">
         <Logo size="md" />
         <div className="flex items-center gap-2">
           <Show when="signed-in">
@@ -63,7 +62,8 @@ export function MobileNav() {
           </Show>
           <button
             onClick={() => setIsOpen(!isOpen)}
-            className="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-surface-container transition-colors"
+            aria-label="Toggle navigation menu"
+            className="w-9 h-9 rounded-full flex items-center justify-center text-[#0F172A] hover:bg-[#0F172A]/[0.06] transition-colors"
           >
             {isOpen ? <X className="size-5" /> : <Menu className="size-5" />}
           </button>
@@ -72,7 +72,7 @@ export function MobileNav() {
 
       {/* Dropdown menu */}
       {isOpen && (
-        <div className="lg:hidden glass-panel-strong border-b border-outline-variant/40 px-4 py-3">
+        <div className="lg:hidden bg-[#FAF8F4]/98 backdrop-blur-xl border-b border-[#0F172A]/[0.08] px-4 py-3 shadow-sm">
           <nav className="space-y-1">
             {navItems.map((item) => {
               const isPending = pendingHref === item.href
@@ -90,18 +90,18 @@ export function MobileNav() {
                     setIsOpen(false)
                   }}
                   className={cn(
-                    'flex items-center gap-2.5 rounded-lg px-3 py-3 text-sm font-medium transition-all duration-200 active:bg-surface-container',
+                    'flex items-center gap-2.5 rounded-xl px-3.5 py-3 text-sm font-medium transition-all duration-200',
                     isActive
-                      ? 'bg-primary/10 text-primary border border-primary/10'
-                      : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
+                      ? 'bg-[#0F172A] text-[#FAF8F4] shadow-sm'
+                      : 'text-[#475569] hover:bg-white hover:text-[#0F172A]'
                   )}
                 >
-                  <item.icon className={cn('size-4 shrink-0', isActive && 'text-primary')} />
+                  <item.icon className={cn('size-4 shrink-0', isActive ? 'text-[#5EEAD4]' : 'text-[#64748B]')} />
                   <span>{item.label}</span>
                   {isPending && (
                     <span className="ml-auto flex size-2 relative">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-secondary opacity-75" />
-                      <span className="relative inline-flex rounded-full size-2 bg-secondary" />
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#5EEAD4] opacity-75" />
+                      <span className="relative inline-flex rounded-full size-2 bg-[#5EEAD4]" />
                     </span>
                   )}
                 </Link>
