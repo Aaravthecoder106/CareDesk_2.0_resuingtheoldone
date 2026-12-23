@@ -46,31 +46,7 @@ export async function getCriticalAttentionAlerts(): Promise<CriticalAttentionAle
 
   const alerts: CriticalAttentionAlert[] = []
 
-  // 1. Fetch from notifications table (AI generated alerts)
-  const { data: notifs } = await admin
-    .from('notifications')
-    .select('*')
-    .eq('user_id', user.id)
-    .in('type', ['critical_alert', 'critical_ai_alert', 'health_alert'])
-    .order('created_at', { ascending: false })
-    .limit(30)
-
-  if (notifs) {
-    for (const n of notifs) {
-      alerts.push({
-        id: n.id,
-        patientId: user.id,
-        patientName: user.user_metadata?.full_name || 'Patient',
-        title: n.title,
-        message: n.body || 'AI detected items requiring clinical or caregiver attention.',
-        severity: n.type.includes('critical') ? 'critical' : 'warning',
-        createdAt: n.created_at,
-        readAt: n.read_at,
-      })
-    }
-  }
-
-  // 2. Resolve connected patients if user is a caregiver, or self if patient
+  // 1. Resolve connected patients if user is a caregiver, or self if patient
   let targetPatientIds: { id: string; name: string }[] = []
 
   if (isCaregiver) {
@@ -86,6 +62,39 @@ export async function getCriticalAttentionAlerts(): Promise<CriticalAttentionAle
       id: user.id,
       name: user.user_metadata?.full_name || 'You (Patient)',
     }]
+  }
+
+  // 2. Fetch from notifications table (AI generated alerts) and attribute patient accurately
+  const { data: notifs } = await admin
+    .from('notifications')
+    .select('*')
+    .eq('user_id', user.id)
+    .in('type', ['critical_alert', 'critical_ai_alert', 'health_alert'])
+    .order('created_at', { ascending: false })
+    .limit(30)
+
+  if (notifs) {
+    for (const n of notifs) {
+      const textBlob = `${n.title || ''} ${n.body || ''}`.toLowerCase()
+      const matchedPatient =
+        targetPatientIds.find((p) => {
+          const first = p.name.split(' ')[0]?.toLowerCase()
+          return first && first.length >= 2 && textBlob.includes(first)
+        }) || targetPatientIds[0]
+
+      alerts.push({
+        id: n.id,
+        patientId: matchedPatient?.id || user.id,
+        patientName: isCaregiver
+          ? matchedPatient?.name || 'Connected Patient'
+          : user.user_metadata?.full_name || 'Patient',
+        title: n.title,
+        message: n.body || 'AI detected items requiring clinical or caregiver attention.',
+        severity: n.type.includes('critical') ? 'critical' : 'warning',
+        createdAt: n.created_at,
+        readAt: n.read_at,
+      })
+    }
   }
 
   // 3. For connected patients, query any abnormal/critical lab results directly

@@ -30,8 +30,8 @@ function SignUpContent() {
     setErrorMessage('')
     setLoading(true)
 
-    if (password.length < 6) {
-      setErrorMessage('Password must be at least 6 characters')
+    if (password.length < 8) {
+      setErrorMessage('Password must be at least 8 characters')
       setLoading(false)
       return
     }
@@ -298,10 +298,10 @@ function SignUpContent() {
                   <input
                     type="password"
                     required
-                    minLength={6}
+                    minLength={8}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="At least 6 characters"
+                    placeholder="At least 8 characters"
                     className="w-full rounded-xl border border-[#0F172A]/[0.12] bg-[#FAF8F4]/70 px-3.5 py-2.5 text-[14px] text-[#0F172A] placeholder:text-[#94A3B8] focus:bg-white focus:border-[#0F766E] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/15 transition-all"
                   />
                 </div>
