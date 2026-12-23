@@ -52,9 +52,9 @@ export function UserMenu() {
         className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-secondary/40"
         aria-label="Account menu"
       >
-        <Avatar className="size-8 border border-outline-variant/40">
+        <Avatar className="size-8 border border-[#0F172A]/10">
           {user.imageUrl && <AvatarImage src={user.imageUrl} alt={name} />}
-          <AvatarFallback className="bg-secondary/15 text-[11px] font-semibold text-deep-navy">
+          <AvatarFallback className="bg-[#0F172A] text-[11px] font-semibold text-[#FAF8F4]">
             {initials || '?'}
           </AvatarFallback>
         </Avatar>

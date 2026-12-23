@@ -74,18 +74,28 @@ function SignInContent() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-6 bg-background">
-      <div className="w-full max-w-md">
+    <main className="relative flex min-h-screen items-center justify-center p-6 bg-[#FAF8F4] overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 cd-grid-pattern [mask-image:radial-gradient(ellipse_75%_65%_at_50%_20%,#000_35%,transparent_100%)]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-32 right-[-10%] w-[460px] h-[460px] rounded-full bg-[#0F766E]/[0.09] blur-[100px]"
+      />
+      <div className="relative w-full max-w-md">
         <div className="mb-8 text-center">
           <Logo size="md" className="justify-center" />
-          <h1 className="mt-4 text-2xl font-bold tracking-tight text-on-surface">Welcome back</h1>
-          <p className="mt-1 text-[14px] text-on-surface-variant">Sign in to your CareDesk account</p>
+          <h1 className="mt-5 font-serif text-[44px] leading-[1.06] tracking-[-0.025em] text-[#0F172A]">
+            Welcome <span className="italic text-[#0F766E]">back.</span>
+          </h1>
+          <p className="mt-2 text-[14.5px] text-[#475569]">Sign in to your CareDesk workspace</p>
         </div>
 
-        <div className="rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-8 shadow-sm">
+        <div className="rounded-3xl border border-[#0F172A]/[0.08] bg-white/95 backdrop-blur-xl p-8 shadow-[0_24px_60px_-20px_rgba(15,23,42,0.10)]">
           {errorMessage && (
-            <div className="mb-6 flex items-start gap-3 rounded-xl bg-destructive/10 p-4 text-[13px] text-destructive">
-              <AlertCircle className="h-5 w-5 shrink-0" />
+            <div className="mb-6 flex items-start gap-3 rounded-2xl bg-rose-50 border border-rose-200 p-4 text-[13px] text-rose-800">
+              <AlertCircle className="h-5 w-5 shrink-0 text-rose-600" />
               <span>{errorMessage}</span>
             </div>
           )}
@@ -95,10 +105,10 @@ function SignInContent() {
             type="button"
             onClick={handleGoogleSignIn}
             disabled={oauthLoading || loading}
-            className="flex w-full items-center justify-center gap-3 rounded-xl border border-outline-variant/40 bg-surface px-4 py-2.5 text-[14px] font-medium text-on-surface hover:bg-surface-container-low transition-colors disabled:opacity-50"
+            className="flex w-full items-center justify-center gap-3 rounded-full border border-[#0F172A]/[0.12] bg-[#FAF8F4] px-4 py-2.5 text-[14px] font-semibold text-[#0F172A] hover:bg-white hover:border-[#0F172A]/25 transition-all disabled:opacity-50"
           >
             {oauthLoading ? (
-              <Loader2 className="h-4 w-4 animate-spin text-secondary" />
+              <Loader2 className="h-4 w-4 animate-spin text-[#0F766E]" />
             ) : (
               <svg className="h-4 w-4" viewBox="0 0 24 24">
                 <path
@@ -122,11 +132,11 @@ function SignInContent() {
             Continue with Google
           </button>
 
-          <div className="relative my-6 text-center text-xs text-on-surface-variant">
+          <div className="relative my-6 text-center text-xs text-[#64748B]">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-outline-variant/30" />
+              <div className="w-full border-t border-[#0F172A]/[0.08]" />
             </div>
-            <span className="relative bg-surface-container-lowest px-2 uppercase tracking-wider text-[11px]">
+            <span className="relative bg-white px-3 uppercase tracking-[0.1em] text-[10.5px] font-semibold">
               Or continue with email
             </span>
           </div>
@@ -134,7 +144,7 @@ function SignInContent() {
           {/* Email / Password Form */}
           <form onSubmit={handleEmailSignIn} className="space-y-4">
             <div>
-              <label className="block text-[13px] font-medium text-on-surface mb-1">
+              <label className="block text-[12.5px] font-semibold text-[#0F172A] mb-1.5">
                 Email address
               </label>
               <input
@@ -143,12 +153,12 @@ function SignInContent() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@example.com"
-                className="w-full rounded-xl border border-outline-variant/40 bg-surface px-3.5 py-2.5 text-[14px] text-on-surface placeholder:text-on-surface-variant/50 focus:border-secondary focus:outline-none focus:ring-1 focus:ring-secondary transition-all"
+                className="w-full rounded-xl border border-[#0F172A]/[0.12] bg-[#FAF8F4]/70 px-3.5 py-2.5 text-[14px] text-[#0F172A] placeholder:text-[#94A3B8] focus:bg-white focus:border-[#0F766E] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/15 transition-all"
               />
             </div>
 
             <div>
-              <label className="block text-[13px] font-medium text-on-surface mb-1">
+              <label className="block text-[12.5px] font-semibold text-[#0F172A] mb-1.5">
                 Password
               </label>
               <input
@@ -157,25 +167,25 @@ function SignInContent() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full rounded-xl border border-outline-variant/40 bg-surface px-3.5 py-2.5 text-[14px] text-on-surface placeholder:text-on-surface-variant/50 focus:border-secondary focus:outline-none focus:ring-1 focus:ring-secondary transition-all"
+                className="w-full rounded-xl border border-[#0F172A]/[0.12] bg-[#FAF8F4]/70 px-3.5 py-2.5 text-[14px] text-[#0F172A] placeholder:text-[#94A3B8] focus:bg-white focus:border-[#0F766E] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/15 transition-all"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading || oauthLoading}
-              className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-secondary px-4 py-2.5 text-[14px] font-medium text-secondary-foreground hover:bg-secondary/90 transition-colors shadow-sm disabled:opacity-50"
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-[#0F172A] px-4 py-3 text-[14px] font-semibold text-[#FAF8F4] hover:bg-[#1E293B] transition-all shadow-sm disabled:opacity-50"
             >
               {loading && <Loader2 className="h-4 w-4 animate-spin" />}
               Sign In
             </button>
           </form>
 
-          <p className="mt-6 text-center text-[13px] text-on-surface-variant">
+          <p className="mt-6 text-center text-[13px] text-[#64748B]">
             Don&apos;t have an account?{' '}
             <Link
               href={`/sign-up${redirectUrl !== '/dashboard' ? `?redirect=${encodeURIComponent(redirectUrl)}` : ''}`}
-              className="font-medium text-secondary hover:underline"
+              className="font-semibold text-[#0F766E] hover:underline"
             >
               Sign up
             </Link>
@@ -183,7 +193,7 @@ function SignInContent() {
         </div>
 
         <div className="mt-6 text-center">
-          <Link href="/" className="text-[13px] text-on-surface-variant hover:text-on-surface transition-colors">
+          <Link href="/" className="text-[13px] font-medium text-[#64748B] hover:text-[#0F172A] transition-colors">
             ← Back to home
           </Link>
         </div>

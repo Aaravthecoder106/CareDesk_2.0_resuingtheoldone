@@ -49,15 +49,23 @@ export function Sidebar() {
       ]
 
   return (
-    <aside className="hidden w-56 shrink-0 border-r border-outline-variant/40 bg-surface-container-low lg:block">
+    <aside className="hidden w-60 shrink-0 border-r border-[#0F172A]/[0.08] bg-[#F4F0E8]/90 backdrop-blur-md lg:block">
       <div className="flex h-full flex-col">
         {/* Brand */}
-        <div className="px-5 py-5 border-b border-outline-variant/30">
+        <div className="px-5 py-5 border-b border-[#0F172A]/[0.07] flex items-center justify-between">
           <Logo size="md" />
         </div>
 
+        {/* Role pill */}
+        <div className="px-4 pt-4 pb-1">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-[0.1em] bg-[#0F766E]/10 text-[#0F766E] border border-[#0F766E]/15">
+            <span className="size-1.5 rounded-full bg-[#0F766E]" />
+            {isCaregiver ? 'Caregiver' : 'Patient'}
+          </span>
+        </div>
+
         {/* Nav Items */}
-        <nav className="flex-1 space-y-1 p-3 mt-2">
+        <nav className="flex-1 space-y-1 px-3 py-3">
           {navItems.map((item) => {
             const isPending = pendingHref === item.href
             const isActive =
@@ -73,18 +81,18 @@ export function Sidebar() {
                   if (item.href !== pathname) setPendingHref(item.href)
                 }}
                 className={cn(
-                  'flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-200',
+                  'flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-[13.5px] font-medium transition-all duration-200',
                   isActive
-                    ? 'bg-primary/10 text-primary border border-primary/10'
-                    : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
+                    ? 'bg-[#0F172A] text-[#FAF8F4] shadow-[0_6px_16px_rgba(15,23,42,0.14)]'
+                    : 'text-[#475569] hover:bg-white/80 hover:text-[#0F172A]'
                 )}
               >
-                <item.icon className={cn('size-4 shrink-0', isActive && 'text-primary')} />
+                <item.icon className={cn('size-4 shrink-0', isActive ? 'text-[#5EEAD4]' : 'text-[#64748B]')} />
                 <span>{item.label}</span>
                 {isPending && (
                   <span className="ml-auto flex size-2 relative">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-secondary opacity-75" />
-                    <span className="relative inline-flex rounded-full size-2 bg-secondary" />
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#5EEAD4] opacity-75" />
+                    <span className="relative inline-flex rounded-full size-2 bg-[#5EEAD4]" />
                   </span>
                 )}
               </Link>
@@ -93,11 +101,18 @@ export function Sidebar() {
         </nav>
 
         {/* Account */}
-        <div className="border-t border-outline-variant/30 p-3">
+        <div className="border-t border-[#0F172A]/[0.07] p-3">
           <Show when="signed-in">
-            <div className="flex items-center gap-2.5 px-3 py-2">
+            <div className="flex items-center gap-2.5 rounded-xl bg-white/75 border border-[#0F172A]/[0.06] px-3 py-2 shadow-2xs">
               <UserMenu />
-              <span className="text-xs text-on-surface-variant">{t('nav.account')}</span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[12.5px] font-semibold text-[#0F172A]">
+                  {user?.fullName || user?.firstName || t('nav.account')}
+                </p>
+                <p className="truncate text-[10.5px] text-[#64748B]">
+                  {isCaregiver ? 'Caregiver Account' : 'Patient Account'}
+                </p>
+              </div>
             </div>
           </Show>
         </div>

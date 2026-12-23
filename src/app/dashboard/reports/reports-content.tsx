@@ -304,14 +304,14 @@ function ReportsContent() {
   const activePatient = familyMembers.find(m => m.connected_user_id === selectedPatientId || m.member_id === selectedPatientId)
 
   return (
-    <div className="p-4 sm:p-5 md:p-8 max-w-[1400px]">
+    <div className="p-4 sm:p-6 md:p-10 max-w-[1320px] mx-auto">
       {/* Header */}
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-[22px] sm:text-[24px] font-bold text-deep-navy">
-            {isCaregiver ? 'Patient Medical Reports' : 'Medical Report Library'}
+          <h1 className="font-serif text-[clamp(2rem,3.4vw,2.85rem)] leading-[1.08] tracking-[-0.025em] text-[#0F172A]">
+            {isCaregiver ? <>Patient Medical <span className="italic text-[#0F766E]">Reports</span></> : <>Medical Report <span className="italic text-[#0F766E]">Library</span></>}
           </h1>
-          <p className="mt-1 text-[13px] sm:text-[14px] text-on-surface-variant">
+          <p className="mt-1.5 text-[14px] text-[#475569]">
             {isCaregiver
               ? 'Review verified medical records, blood panels, and clinical histories for your connected patients.'
               : 'Upload, analyze, and review medical documents, blood panels, and clinical histories.'}

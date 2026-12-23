@@ -11,8 +11,8 @@ export function Header() {
   const { locale, setLocale, t } = useLanguage()
 
   return (
-    <header className="sticky top-0 z-50 glass-panel-strong border-b border-white/50">
-      <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between px-5 md:px-16">
+    <header className="sticky top-0 z-50 bg-[#FAF8F4]/85 backdrop-blur-xl border-b border-[#0F172A]/[0.08]">
+      <div className="mx-auto flex h-16 max-w-[1220px] items-center justify-between px-5 md:px-10">
         <Logo size="lg" />
 
         <Show when="signed-out">
