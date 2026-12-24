@@ -233,35 +233,61 @@ export async function chatWithAIStream(
     const context = await buildChatContext(targetId, userId)
     const fullPrompt = context.prompt(message, history)
 
-    // Use the Gemini SDK's streaming API directly
-    const { getGeminiModel } = await import('./gemini')
-    const model = getGeminiModel()
-    const result = await model.generateContentStream(fullPrompt)
-
     const encoder = new TextEncoder()
-    let fullReply = ''
 
-    const stream = new ReadableStream<Uint8Array>({
-      async start(controller) {
-        try {
-          for await (const chunk of result.stream) {
-            const text = chunk.text()
-            if (text) {
-              fullReply += text
-              controller.enqueue(encoder.encode(text))
+    // Try Gemini streaming first; on 429/error before output, transparently fall back
+    // to generateText() (Cloudflare Workers AI -> Groq -> OpenRouter).
+    try {
+      const { getGeminiModel } = await import('./gemini')
+      const model = getGeminiModel()
+      const result = await model.generateContentStream(fullPrompt)
+      let fullReply = ''
+
+      const stream = new ReadableStream<Uint8Array>({
+        async start(controller) {
+          try {
+            for await (const chunk of result.stream) {
+              const text = chunk.text()
+              if (text) {
+                fullReply += text
+                controller.enqueue(encoder.encode(text))
+              }
             }
+            controller.close()
+            await saveMessages(userId, message, fullReply, false, targetId !== userId ? targetId : undefined)
+          } catch (streamErr) {
+            if (!fullReply) {
+              try {
+                const fallbackReply = await generateText(fullPrompt)
+                controller.enqueue(encoder.encode(fallbackReply))
+                controller.close()
+                await saveMessages(userId, message, fallbackReply, false, targetId !== userId ? targetId : undefined)
+                return
+              } catch (fbErr) {
+                controller.error(fbErr)
+                return
+              }
+            }
+            controller.error(streamErr)
           }
+        },
+      })
+
+      return stream
+    } catch (initErr) {
+      logger.warn(
+        { route: 'chatWithAIStream', err: initErr instanceof Error ? initErr.message : String(initErr) },
+        'Gemini stream init failed, falling back to multi-provider generateText'
+      )
+      const fallbackReply = await generateText(fullPrompt)
+      await saveMessages(userId, message, fallbackReply, false, targetId !== userId ? targetId : undefined)
+      return new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(encoder.encode(fallbackReply))
           controller.close()
-
-          // Save messages partitioned by active patient
-          await saveMessages(userId, message, fullReply, false, targetId !== userId ? targetId : undefined)
-        } catch (err) {
-          controller.error(err)
-        }
-      },
-    })
-
-    return stream
+        },
+      })
+    }
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : 'Chat failed' }
   }
