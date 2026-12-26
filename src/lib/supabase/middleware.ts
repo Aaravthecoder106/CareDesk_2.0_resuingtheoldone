@@ -59,6 +59,8 @@ export async function updateSession(request: NextRequest) {
 
   const isPublicRoute =
     pathname === '/' ||
+    pathname === '/robots.txt' ||
+    pathname === '/sitemap.xml' ||
     pathname.startsWith('/sign-in') ||
     pathname.startsWith('/sign-up') ||
     pathname.startsWith('/preview') ||
