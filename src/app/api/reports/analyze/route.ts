@@ -6,6 +6,7 @@ import { applyRateLimit, apiError } from '@/lib/api-helpers'
 import { reportIdSchema } from '@/lib/validations'
 import { logger } from '@/lib/logger'
 import { logAudit, requestIp } from '@/lib/data/audit'
+import { checkAndIncrementQuota } from '@/lib/data/subscriptions'
 
 export async function POST(req: NextRequest) {
   const start = Date.now()
@@ -18,6 +19,19 @@ export async function POST(req: NextRequest) {
     // Rate limit: 5 re-analyses per 5 min
     const rateLimited = applyRateLimit(req, analysisLimiter, userId)
     if (rateLimited) return rateLimited
+
+    // Pre-flight quota check (no-op when BILLING_ENABLED=false)
+    const quota = await checkAndIncrementQuota(userId, 'scan')
+    if (!quota.allowed) {
+      return NextResponse.json(
+        {
+          error: `You have reached your ${quota.limit} lab report scan limit on the ${quota.tier} plan. Upgrade to continue.`,
+          code: 'QUOTA_EXCEEDED',
+          upgradeUrl: '/pricing',
+        },
+        { status: 402 }
+      )
+    }
 
     const body = await req.json()
     const parsed = reportIdSchema.safeParse(body)

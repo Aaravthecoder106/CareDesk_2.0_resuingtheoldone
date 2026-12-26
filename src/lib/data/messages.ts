@@ -97,14 +97,17 @@ export async function getCriticalAttentionAlerts(): Promise<CriticalAttentionAle
     }
   }
 
-  // 3. For connected patients, query any abnormal/critical lab results directly
+  // 3. For connected patients, query ONLY confirmed/corrected abnormal lab results
+  // (never fire caregiver panic alerts on unconfirmed blurry AI readings!)
   for (const target of targetPatientIds) {
-    const { data: abnormalLabs } = await admin
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: abnormalLabs } = await (admin as any)
       .from('lab_results')
-      .select('id, test_name, value, unit, flag, test_date, created_at')
+      .select('id, test_name, value, unit, flag, test_date, created_at, confirmation_status')
       .eq('patient_id', target.id)
       .neq('flag', 'normal')
       .not('flag', 'is', null)
+      .in('confirmation_status', ['confirmed', 'corrected'])
       .order('created_at', { ascending: false })
       .limit(10)
 

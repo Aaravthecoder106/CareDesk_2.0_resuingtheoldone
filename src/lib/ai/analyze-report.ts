@@ -6,7 +6,14 @@ import { logger } from '@/lib/logger'
 
 interface AnalysisResult {
   summary: string
-  labResults: { test_name: string; value: number | null; unit: string | null; flag: string | null }[]
+  overall_confidence?: number
+  labResults: {
+    test_name: string
+    value: number | null
+    unit: string | null
+    flag: string | null
+    confidence?: number | null
+  }[]
   medications: { name: string; dose: string | null; frequency: string | null }[]
   conditions: { name: string; status: string | null }[]
 }
@@ -16,8 +23,9 @@ const ANALYSIS_PROMPT = `You are a medical report analyzer. Analyze the attached
 Return a JSON object with this exact structure (no markdown, just raw JSON):
 {
   "summary": "A clear 2-3 sentence summary of the report",
+  "overall_confidence": 0.92,
   "labResults": [
-    { "test_name": "Test Name", "value": 123.45, "unit": "mg/dL", "flag": "normal|high|low|critical" }
+    { "test_name": "Test Name", "value": 123.45, "unit": "mg/dL", "flag": "normal|high|low|critical", "confidence": 0.95 }
   ],
   "medications": [
     { "name": "Medication Name", "dose": "10mg", "frequency": "twice daily" }
@@ -27,7 +35,7 @@ Return a JSON object with this exact structure (no markdown, just raw JSON):
   ]
 }
 
-If a section has no data, use an empty array. For numeric values, use numbers not strings. For flags, use one of: normal, high, low, critical.`
+If a section has no data, use an empty array. For numeric values, use numbers not strings. For flags, use one of: normal, high, low, critical. Rate confidence from 0.0 (blurry/uncertain) to 1.0 (crystal clear).`
 
 const TEXT_ANALYSIS_PROMPT = `You are a medical report analyzer. Below is the extracted text from a multi-page medical report. Analyze the text and extract structured data from its ACTUAL content. Do not invent data that is not present.
 
@@ -158,18 +166,27 @@ export async function analyzeReport(
     // Re-analysis must not duplicate: replace this report's labs wholesale.
     await admin.from('lab_results').delete().eq('report_id', reportId)
     if (parsed.labResults.length > 0) {
-      const { error } = await admin.from('lab_results').insert(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { error } = await (admin as any).from('lab_results').insert(
         parsed.labResults
           .filter((l) => l.test_name)
-          .map((l) => ({
-            report_id: reportId,
-            patient_id: patientId,
-            test_name: l.test_name,
-            value: typeof l.value === 'number' ? l.value : null,
-            unit: l.unit,
-            flag: l.flag,
-            test_date: new Date().toISOString(),
-          }))
+          .map((l) => {
+            const conf =
+              typeof l.confidence === 'number' && Number.isFinite(l.confidence)
+                ? Math.max(0, Math.min(1, l.confidence))
+                : null
+            return {
+              report_id: reportId,
+              patient_id: patientId,
+              test_name: l.test_name,
+              value: typeof l.value === 'number' ? l.value : null,
+              unit: l.unit,
+              flag: l.flag,
+              ai_confidence: conf,
+              confirmation_status: 'pending_confirmation',
+              test_date: new Date().toISOString(),
+            }
+          })
       )
       if (error) throw new Error(`lab_results insert: ${error.message}`)
     }
@@ -207,14 +224,37 @@ export async function analyzeReport(
       }
     }
 
-    const { error: updateError } = await admin
+    const overallConfidence =
+      typeof parsed.overall_confidence === 'number' && Number.isFinite(parsed.overall_confidence)
+        ? Math.max(0, Math.min(1, parsed.overall_confidence))
+        : null
+
+    // Mark ready BUT pending human confirmation — never fire caregiver panic alerts on unverified AI output!
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error: updateError } = await (admin as any)
       .from('reports')
-      .update({ ai_summary: parsed.summary, status: 'ready' })
+      .update({
+        ai_summary: parsed.summary,
+        status: 'ready',
+        confirmation_status: 'pending_confirmation',
+        needs_review: true,
+        ai_confidence: overallConfidence,
+      })
       .eq('id', reportId)
     if (updateError) throw new Error(`report update: ${updateError.message}`)
 
-    // Family notifications: alert accepted family links about notable changes.
-    await notifyFamilyOfFindings(admin, patientId, parsed).catch(() => {})
+    // Touch last_logged_at so gentle retention reminders auto-skip today
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await (admin as any)
+      .from('checkin_preferences')
+      .upsert(
+        { user_id: patientId, last_logged_at: new Date().toISOString(), updated_at: new Date().toISOString() },
+        { onConflict: 'user_id' }
+      )
+      .catch(() => {})
+
+    // Notify ONLY the patient to do a 1-tap check before alerting family
+    await notifyPatientForReview(admin, patientId, parsed).catch(() => {})
 
     // Auto-regenerate analytics snapshot
     await regenerateAnalyticsForUser(patientId).catch(() => {})
@@ -334,63 +374,23 @@ function extractTextFromPdfBuffer(buffer: Buffer): string | null {
 }
 
 /**
- * Notify connected caregiver and patient when a new report contains abnormal lab flags or changes requiring attention.
+ * Human-in-the-loop safety gate: notify ONLY the uploading patient to verify
+ * AI-extracted values before any critical/abnormal alerts are sent to caregivers.
  */
-async function notifyFamilyOfFindings(
+async function notifyPatientForReview(
   admin: ReturnType<typeof createAdminSupabaseClient>,
   patientId: string,
   analysis: AnalysisResult
 ) {
-  const abnormal = analysis.labResults.filter((l) => l.flag && l.flag !== 'normal')
-  const newMeds = analysis.medications.filter((m) => m.name)
-  const newConditions = analysis.conditions.filter((c) => c.name)
+  const labCount = analysis.labResults.length
+  const flaggedCount = analysis.labResults.filter((l) => l.flag && l.flag !== 'normal').length
 
-  if (abnormal.length === 0 && newMeds.length === 0 && newConditions.length === 0) return
+  if (labCount === 0) return
 
-  const { data: links } = await admin
-    .from('family_members')
-    .select('owner_id, member_id')
-    .eq('status', 'accepted')
-    .or(`owner_id.eq.${patientId},member_id.eq.${patientId}`)
-
-  const { data: patient } = await admin
-    .from('users').select('first_name, email').eq('id', patientId).maybeSingle()
-  const who = patient?.first_name || patient?.email || 'Patient'
-
-  const updates = []
-  if (abnormal.length > 0) updates.push(`${abnormal.length} abnormal lab result(s)`)
-  if (newMeds.length > 0) updates.push(`${newMeds.length} new medication(s)`)
-  if (newConditions.length > 0) updates.push(`${newConditions.length} new condition(s)`)
-
-  const isCritical = abnormal.some((l) => l.flag?.toLowerCase() === 'critical')
-  const alertTitle = isCritical
-    ? `CRITICAL ALERT: Patient ${who} Needs Immediate Attention`
-    : `AI Attention Alert: Patient ${who}`
-
-  const detailsList = abnormal.map((l) => `${l.test_name}: ${l.value ?? ''} ${l.unit ?? ''} (${l.flag?.toUpperCase()})`).join(', ')
-  const body = `AI Attention: Patient ${who} has ${updates.join(', ')}.${detailsList ? ` Flagged: ${detailsList}.` : ''} Please review in Messages.`
-
-  // Send to connected caregivers
-  if (links && links.length > 0) {
-    const caregiverIds = links
-      .map((l) => (l.owner_id === patientId ? l.member_id : l.owner_id))
-      .filter((id, i, arr) => arr.indexOf(id) === i)
-
-    await admin.from('notifications').insert(
-      caregiverIds.map((caregiverId) => ({
-        user_id: caregiverId,
-        type: isCritical ? 'critical_alert' : 'critical_ai_alert',
-        title: alertTitle,
-        body,
-      }))
-    )
-  }
-
-  // Also notify patient so they can see what needs attention
   await admin.from('notifications').insert({
     user_id: patientId,
-    type: isCritical ? 'critical_alert' : 'critical_ai_alert',
-    title: isCritical ? 'Critical Health Finding in Report' : 'AI Attention: New Lab Findings',
-    body: `Your latest report contains ${updates.join(', ')}. Your connected caregiver has also received this alert.`,
+    type: 'review_needed',
+    title: 'Quick Check: Please Confirm Your Report Values',
+    body: `We extracted ${labCount} reading(s)${flaggedCount > 0 ? ` (${flaggedCount} flagged)` : ''}. Open Reports to tap Confirm before we share any alerts with your family.`,
   })
 }

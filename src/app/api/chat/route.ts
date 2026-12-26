@@ -5,6 +5,7 @@ import { chatLimiter } from '@/lib/rate-limit'
 import { applyRateLimit, apiError } from '@/lib/api-helpers'
 import { chatMessageSchema } from '@/lib/validations'
 import { logger } from '@/lib/logger'
+import { checkAndIncrementQuota } from '@/lib/data/subscriptions'
 
 export async function POST(req: NextRequest) {
   const start = Date.now()
@@ -18,6 +19,19 @@ export async function POST(req: NextRequest) {
     if (rateLimited) return rateLimited
 
     if (!userId) return apiError('Unauthorized', 401)
+
+    // Pre-flight quota check (no-op when BILLING_ENABLED=false)
+    const quota = await checkAndIncrementQuota(userId, 'ai')
+    if (!quota.allowed) {
+      return Response.json(
+        {
+          error: `You have reached your ${quota.limit} AI health Q&A limit on the ${quota.tier} plan. Upgrade to continue.`,
+          code: 'QUOTA_EXCEEDED',
+          upgradeUrl: '/pricing',
+        },
+        { status: 402 }
+      )
+    }
 
     // Validate input with Zod
     const body = await req.json()

@@ -3,8 +3,9 @@
 import { useState, useRef, useEffect, useCallback, Suspense } from 'react'
 import { Button } from '@/components/ui/button'
 import { useLanguage } from '@/lib/i18n/language-context'
-import { FolderOpen, Upload, Trash2, RefreshCw, FileText, Loader2, Lock, Eye, Users, MessageSquare, Sparkles, User, Heart } from 'lucide-react'
+import { FolderOpen, Upload, Trash2, RefreshCw, FileText, Loader2, Lock, Eye, Users, MessageSquare, Heart, ShieldCheck, CheckCircle2, Printer } from 'lucide-react'
 import { AiOrb } from '@/components/ai-orb'
+import { ReportConfirmModal } from '@/components/report-confirm-modal'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useUser } from '@/components/auth-context'
@@ -16,6 +17,7 @@ interface Report {
   mime_type: string | null
   ai_summary: string | null
   status: string
+  confirmation_status?: 'pending_confirmation' | 'confirmed' | 'corrected' | 'rejected'
   created_at: string
 }
 
@@ -59,6 +61,7 @@ function ReportsContent() {
   const [error, setError] = useState('')
   const [analyzing, setAnalyzing] = useState<string | null>(null)
   const [previewingId, setPreviewingId] = useState<string | null>(null)
+  const [confirmReportId, setConfirmReportId] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -317,25 +320,47 @@ function ReportsContent() {
               : 'Upload, analyze, and review medical documents, blood panels, and clinical histories.'}
           </p>
         </div>
-        {!isCaregiver && (
-          <div className="shrink-0">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*,.pdf"
-              onChange={handleUpload}
-              className="hidden"
-            />
-            <Button onClick={() => fileInputRef.current?.click()} disabled={uploading} className="btn-primary-gradient w-full sm:w-auto">
-              {uploading ? (
-                <Loader2 className="mr-2 size-4 animate-spin" />
-              ) : (
-                <Upload className="mr-2 size-4" />
-              )}
-              {uploading && uploadProgress ? uploadProgress : 'Upload Document'}
-            </Button>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Link
+            href="/dashboard/reports/summary"
+            className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[#0F172A]/15 bg-white px-4 py-2 text-[13px] font-semibold text-[#0F172A] hover:bg-[#FAF8F4] transition-colors"
+          >
+            <Printer className="size-3.5 text-[#0F766E]" />
+            <span>Doctor Summary</span>
+          </Link>
+          {!isCaregiver && (
+            <>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*,.pdf"
+                onChange={handleUpload}
+                className="hidden"
+              />
+              <Button onClick={() => fileInputRef.current?.click()} disabled={uploading} className="btn-primary-gradient w-full sm:w-auto">
+                {uploading ? (
+                  <Loader2 className="mr-2 size-4 animate-spin" />
+                ) : (
+                  <Upload className="mr-2 size-4" />
+                )}
+                {uploading && uploadProgress ? uploadProgress : 'Upload Document'}
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Plain-English Privacy & Accuracy Trust Strip */}
+      <div className="mb-6 rounded-2xl bg-white/80 border border-[#0F172A]/[0.08] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[12.5px] text-[#475569]">
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="size-4 text-[#0F766E] shrink-0" />
+          <span>
+            <strong className="text-[#0F172A]">Private &amp; verified:</strong> Encrypted storage · Max 10 MB · Only paired family sees records · Alerts fire only after you confirm extracted values.
+          </span>
+        </div>
+        <Link href="/dashboard/settings" className="text-[#0F766E] font-medium hover:underline shrink-0">
+          Delete anytime →
+        </Link>
       </div>
 
       {/* If caregiver has no connected patients */}
@@ -470,20 +495,45 @@ function ReportsContent() {
                   </div>
                   <div className="min-w-0">
                     <h3 className="truncate text-[16px] font-semibold text-deep-navy">{report.title}</h3>
-                    <p className="text-[12px] text-on-surface-variant">
-                      {new Date(report.created_at).toLocaleDateString()}
-                      <span className={`ml-2 capitalize ${STATUS_STYLES[report.status] || ''}`}>
+                    <p className="text-[12px] text-on-surface-variant flex flex-wrap items-center gap-2">
+                      <span>{new Date(report.created_at).toLocaleDateString()}</span>
+                      <span className={`capitalize ${STATUS_STYLES[report.status] || ''}`}>
                         {report.status === 'ready' ? t('reports.status.analyzed') : report.status}
                         {(report.status === 'pending' || report.status === 'processing') && (
                           <Loader2 className="ml-1 inline size-3 animate-spin" />
                         )}
                       </span>
+                      {report.status === 'ready' && report.confirmation_status === 'pending_confirmation' && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-100 text-amber-800">
+                          {isCaregiver ? 'Awaiting patient confirm' : 'Needs your confirm'}
+                        </span>
+                      )}
+                      {report.status === 'ready' && (report.confirmation_status === 'confirmed' || report.confirmation_status === 'corrected') && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-emerald-100 text-emerald-800">
+                          <CheckCircle2 className="size-3" /> Verified
+                        </span>
+                      )}
                     </p>
                     {report.ai_summary && (
                       <div className="mt-2 bg-electric-blue/5 rounded-lg p-2.5 border border-electric-blue/10">
                         <p className="text-[14px] text-on-surface line-clamp-2">
                           {report.ai_summary}
                         </p>
+                      </div>
+                    )}
+                    {!isCaregiver && report.status === 'ready' && report.confirmation_status === 'pending_confirmation' && (
+                      <div className="mt-2.5">
+                        <Button
+                          size="sm"
+                          onClick={(ev) => {
+                            ev.stopPropagation()
+                            setConfirmReportId(report.id)
+                          }}
+                          className="rounded-full bg-[#0F766E] hover:bg-[#0D655E] text-white h-8 px-4 text-[12.5px] font-semibold"
+                        >
+                          <CheckCircle2 className="mr-1.5 size-3.5" />
+                          Verify &amp; Confirm Values
+                        </Button>
                       </div>
                     )}
                   </div>
@@ -530,6 +580,14 @@ function ReportsContent() {
             </div>
           ))}
         </div>
+      )}
+
+      {confirmReportId && (
+        <ReportConfirmModal
+          reportId={confirmReportId}
+          onClose={() => setConfirmReportId(null)}
+          onConfirmed={() => fetchReports(false, selectedPatientId)}
+        />
       )}
     </div>
   )
