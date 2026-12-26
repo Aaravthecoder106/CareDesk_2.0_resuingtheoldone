@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { env } from '@/env'
+import { AFFILIATE_COOKIE_MAX_AGE, AFFILIATE_COOKIE_NAME, REF_SLUG_REGEX } from '@/lib/plans'
 import type { Database } from './types'
 
 export async function updateSession(request: NextRequest) {
@@ -36,6 +37,18 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser()
 
   const pathname = request.nextUrl.pathname
+
+  // Capture creator affiliate referral param (?ref=...) into HTTP-only cookie (30-day window)
+  const refParam = request.nextUrl.searchParams.get('ref')?.trim()
+  if (refParam && REF_SLUG_REGEX.test(refParam) && !request.cookies.has(AFFILIATE_COOKIE_NAME)) {
+    supabaseResponse.cookies.set(AFFILIATE_COOKIE_NAME, refParam, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: AFFILIATE_COOKIE_MAX_AGE,
+    })
+  }
 
   // Safeguard: If Supabase redirects to site root with ?code=..., forward to auth callback
   if (request.nextUrl.searchParams.has('code') && !pathname.startsWith('/api/auth')) {

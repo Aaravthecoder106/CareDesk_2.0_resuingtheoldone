@@ -1,53 +1,68 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import { getUserReportCount, getUserFamilyCount } from '@/lib/data/subscriptions'
+import { getPlanConfig, isBillingEnabled } from '@/lib/plans'
+import {
+  getSubscriptionDetails,
+  getUsageCounters,
+  getUserFamilyCount,
+  getUserReportCount,
+  getUserTierId,
+} from '@/lib/data/subscriptions'
 
-/**
- * GET /api/subscription/status
- * In 100% Free & Unlimited mode, all users have unlocked Pro & Family status.
- */
 export async function GET() {
   try {
     const supabase = await createClient()
-    const { data: { user }, error: authError } = await supabase.auth.getUser()
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser()
+
     if (authError || !user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
-    const userId = user.id
 
-    const [reportCount, familyCount] = await Promise.all([
-      getUserReportCount(userId),
-      getUserFamilyCount(userId),
+    const billingEnabled = isBillingEnabled()
+    const [tierId, subDetails, reportCount, familyCount] = await Promise.all([
+      getUserTierId(user.id),
+      getSubscriptionDetails(user.id),
+      getUserReportCount(user.id),
+      getUserFamilyCount(user.id),
     ])
 
+    const plan = getPlanConfig(tierId)
+    const usage = billingEnabled
+      ? await getUsageCounters(user.id, tierId)
+      : {
+          scansUsed: reportCount,
+          aiQuestionsUsed: 0,
+          scansLimit: -1,
+          aiQuestionsLimit: -1,
+        }
+
     return NextResponse.json({
-      tier: 'unlimited',
+      billingEnabled,
+      tier: billingEnabled ? tierId : 'unlimited',
       plan: {
-        name: 'CareDesk Unlimited (100% Free)',
-        priceGlobal: '$0',
-        priceIndia: '₹0',
-        features: [
-          'Unlimited report uploads & storage',
-          'Unlimited AI health chat with rich markdown',
-          'Full biomarker trend graphs & analytics',
-          'Unlimited family members & profiles',
-          'Priority AI processing speed',
-          'PDF export & clinical summary',
-        ],
+        name: billingEnabled ? plan.name : 'CareDesk Free Beta',
+        priceGlobal: billingEnabled ? `$${plan.pricing.GLOBAL_NRI.monthly}/mo` : '$0',
+        priceIndia: billingEnabled ? `₹${plan.pricing.IN.monthly}/mo` : '₹0',
+        quotas: plan.quotas,
       },
       limits: {
-        maxReportsPerMonth: -1,
-        lifetimeCap: false,
-        maxProfiles: -1,
+        maxReportsPerMonth: billingEnabled ? plan.quotas.pdf_scans_limit : -1,
+        lifetimeCap: billingEnabled ? plan.quotas.pdf_quota_period === 'lifetime' : false,
+        maxProfiles: billingEnabled ? plan.quotas.max_patients : -1,
       },
       usage: {
         reports: reportCount,
         familyMembers: familyCount,
+        ...usage,
       },
       subscription: {
-        status: 'active',
-        currentPeriodEnd: null,
-        razorpayPaymentId: null,
+        status: subDetails.status,
+        gateway: subDetails.gateway,
+        currentPeriodEnd: subDetails.currentPeriodEnd,
+        cancelAtPeriodEnd: subDetails.cancelAtPeriodEnd,
       },
     })
   } catch (error) {

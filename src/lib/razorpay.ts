@@ -1,23 +1,22 @@
+import crypto from 'crypto'
 import Razorpay from 'razorpay'
+import { PLANS_CONFIG } from '@/lib/plans'
 
-/**
- * Lazy Razorpay server-side client.
- * Only initializes when first called at runtime (not during build).
- */
 let _razorpay: Razorpay | null = null
 
 function isConfigured(value: string | undefined): value is string {
-  return !!value && value !== 'placeholder'
+  return !!value && value.trim().length > 0 && value !== 'placeholder'
 }
 
-/**
- * Throw a clear error when payment routes are hit without real credentials.
- * env.ts allows 'placeholder' defaults so `next build` succeeds without env,
- * but no payment operation may run against placeholder keys.
- */
+export function isRazorpayConfigured(): boolean {
+  return isConfigured(process.env.RAZORPAY_KEY_ID) && isConfigured(process.env.RAZORPAY_KEY_SECRET)
+}
+
 export function assertRazorpayConfigured() {
-  if (!isConfigured(process.env.RAZORPAY_KEY_ID) || !isConfigured(process.env.RAZORPAY_KEY_SECRET)) {
-    throw new Error('Razorpay is not configured: set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET environment variables in your deployment dashboard.')
+  if (!isRazorpayConfigured()) {
+    throw new Error(
+      'Razorpay is not configured: set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET environment variables.'
+    )
   }
 }
 
@@ -33,101 +32,87 @@ export function getRazorpay(): Razorpay {
 }
 
 /**
- * 3-Tier subscription plan definitions.
- *
- * Free Explorer:  2 lifetime reports, 1 profile
- * Pro Individual: 10 reports/month, 1 profile (monthly or annual)
- * Family Care:    unlimited reports, 5 profiles (monthly or annual)
- *
- * Payments are one-time Razorpay orders (not Razorpay subscription plans):
- * the order amount is taken from `priceInPaise` here and the plan tier is
- * recorded server-side in the razorpay_orders table.
+ * Legacy-compatible plan metadata aligned with `src/config/plans.json`.
  */
 export const PLANS = {
   free: {
-    name: 'Free Explorer',
+    name: PLANS_CONFIG.plans.free.name,
     priceGlobal: '$0',
     priceIndia: '₹0',
     priceInPaise: 0,
     interval: null as null,
-    maxReportsPerMonth: 2, // lifetime cap — no reset
+    maxReportsPerMonth: PLANS_CONFIG.plans.free.quotas.pdf_scans_limit,
     lifetimeCap: true,
-    maxProfiles: 1,
+    maxProfiles: PLANS_CONFIG.plans.free.quotas.max_patients,
     features: [
-      '2 lifetime report uploads',
-      'Basic lab summary',
-      'Standard AI health chat (5 msgs/day)',
-      '7-day chat history',
+      '1 patient profile & 1 caregiver',
+      '3 lifetime lab report scans',
+      '3 lifetime AI health Q&As',
+      '30-day report history',
     ],
   },
   pro_individual_monthly: {
-    name: 'Pro Individual',
-    priceGlobal: '$4.99/mo',
-    priceIndia: '₹299/mo',
-    priceInPaise: 29900,
+    name: PLANS_CONFIG.plans.pro.name,
+    priceGlobal: `$${PLANS_CONFIG.plans.pro.pricing.GLOBAL_NRI.monthly}/mo`,
+    priceIndia: `₹${PLANS_CONFIG.plans.pro.pricing.IN.monthly}/mo`,
+    priceInPaise: PLANS_CONFIG.plans.pro.pricing.IN.monthly * 100,
     interval: 'monthly' as const,
-    maxReportsPerMonth: 10,
+    maxReportsPerMonth: PLANS_CONFIG.plans.pro.quotas.pdf_scans_limit,
     lifetimeCap: false,
-    maxProfiles: 1,
+    maxProfiles: PLANS_CONFIG.plans.pro.quotas.max_patients,
     features: [
-      '10 reports per month',
-      'Full biomarker trend graphs',
-      'Unlimited AI health chat',
-      'PDF export for doctor visits',
-      'Medication conflict checker',
+      '2 patient profiles & up to 3 caregivers',
+      '20 lab report scans per month',
+      '40 AI health Q&As per month',
+      'Unlimited longitudinal history',
     ],
   },
   pro_individual_annual: {
-    name: 'Pro Individual',
-    priceGlobal: '$49/yr',
-    priceIndia: '₹2,499/yr',
-    priceInPaise: 249900,
+    name: PLANS_CONFIG.plans.pro.name,
+    priceGlobal: `$${PLANS_CONFIG.plans.pro.pricing.GLOBAL_NRI.yearly}/yr`,
+    priceIndia: `₹${PLANS_CONFIG.plans.pro.pricing.IN.yearly.toLocaleString('en-IN')}/yr`,
+    priceInPaise: PLANS_CONFIG.plans.pro.pricing.IN.yearly * 100,
     interval: 'yearly' as const,
-    maxReportsPerMonth: 10,
+    maxReportsPerMonth: PLANS_CONFIG.plans.pro.quotas.pdf_scans_limit,
     lifetimeCap: false,
-    maxProfiles: 1,
+    maxProfiles: PLANS_CONFIG.plans.pro.quotas.max_patients,
     features: [
-      '10 reports per month',
-      'Full biomarker trend graphs',
-      'Unlimited AI health chat',
-      'PDF export for doctor visits',
-      'Medication conflict checker',
-      'Save 17% — billed yearly',
+      '2 patient profiles & up to 3 caregivers',
+      '20 lab report scans per month',
+      '40 AI health Q&As per month',
+      'Unlimited longitudinal history',
     ],
   },
   family_monthly: {
-    name: 'Family Care',
-    priceGlobal: '$9.99/mo',
-    priceIndia: '₹699/mo',
-    priceInPaise: 69900,
+    name: PLANS_CONFIG.plans.max.name,
+    priceGlobal: `$${PLANS_CONFIG.plans.max.pricing.GLOBAL_NRI.monthly}/mo`,
+    priceIndia: `₹${PLANS_CONFIG.plans.max.pricing.IN.monthly}/mo`,
+    priceInPaise: PLANS_CONFIG.plans.max.pricing.IN.monthly * 100,
     interval: 'monthly' as const,
-    maxReportsPerMonth: Infinity,
+    maxReportsPerMonth: PLANS_CONFIG.plans.max.quotas.pdf_scans_limit,
     lifetimeCap: false,
-    maxProfiles: 5,
+    maxProfiles: PLANS_CONFIG.plans.max.quotas.max_patients,
     features: [
-      'Unlimited reports',
-      'Multi-profile timeline (Parents, Kids)',
-      'Emergency Health Summary card',
-      'Priority AI processing speed',
-      'All Pro Individual features',
+      '6 patient profiles & unlimited caregivers',
+      '60 lab report scans per month',
+      '200 AI health Q&As per month',
+      'Unlimited longitudinal history',
     ],
   },
   family_annual: {
-    name: 'Family Care',
-    priceGlobal: '$89/yr',
-    priceIndia: '₹5,499/yr',
-    priceInPaise: 549900,
+    name: PLANS_CONFIG.plans.max.name,
+    priceGlobal: `$${PLANS_CONFIG.plans.max.pricing.GLOBAL_NRI.yearly}/yr`,
+    priceIndia: `₹${PLANS_CONFIG.plans.max.pricing.IN.yearly.toLocaleString('en-IN')}/yr`,
+    priceInPaise: PLANS_CONFIG.plans.max.pricing.IN.yearly * 100,
     interval: 'yearly' as const,
-    maxReportsPerMonth: Infinity,
+    maxReportsPerMonth: PLANS_CONFIG.plans.max.quotas.pdf_scans_limit,
     lifetimeCap: false,
-    maxProfiles: 5,
+    maxProfiles: PLANS_CONFIG.plans.max.quotas.max_patients,
     features: [
-      'Unlimited reports',
-      'Multi-profile timeline (Parents, Kids)',
-      'Emergency Health Summary card',
-      'Priority AI processing speed',
-      'All Pro Individual features',
-      'Save 26% — billed yearly',
+      '6 patient profiles & unlimited caregivers',
+      '60 lab report scans per month',
+      '200 AI health Q&As per month',
+      'Unlimited longitudinal history',
     ],
   },
 } as const
@@ -139,38 +124,50 @@ export type PlanTier =
   | 'family_monthly'
   | 'family_annual'
 
-/** Tiers that count as any paid plan */
 export type PaidTier = Exclude<PlanTier, 'free'>
 
-/**
- * Verify a Razorpay payment signature.
- */
+function timingSafeHexEqual(expectedHex: string, receivedHex: string): boolean {
+  const a = Buffer.from(expectedHex, 'hex')
+  const b = Buffer.from(receivedHex, 'hex')
+  if (a.length === 0 || a.length !== b.length) return false
+  return crypto.timingSafeEqual(a, b)
+}
+
+/** Verify a Razorpay Checkout order signature using constant-time comparison. */
 export function verifyRazorpaySignature(params: {
   razorpay_order_id: string
   razorpay_payment_id: string
   razorpay_signature: string
 }): boolean {
   if (!isConfigured(process.env.RAZORPAY_KEY_SECRET)) return false
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const crypto = require('crypto') as typeof import('crypto')
   const body = `${params.razorpay_order_id}|${params.razorpay_payment_id}`
-  const expectedSignature = crypto
+  const expected = crypto
     .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET!)
     .update(body)
     .digest('hex')
-  return expectedSignature === params.razorpay_signature
+  return timingSafeHexEqual(expected, params.razorpay_signature)
 }
 
-/**
- * Get the plan limits for a given tier.
- * In 100% Free & Unlimited mode, all users have full access with zero caps.
- */
-export function getPlanLimits(_tier?: PlanTier) {
+/** Verify a Razorpay raw-body webhook signature using constant-time comparison. */
+export function verifyRazorpayWebhookSignature(
+  rawBody: string,
+  signatureHeader: string | null
+): boolean {
+  if (!signatureHeader || !isConfigured(process.env.RAZORPAY_WEBHOOK_SECRET)) return false
+  const expected = crypto
+    .createHmac('sha256', process.env.RAZORPAY_WEBHOOK_SECRET!)
+    .update(rawBody)
+    .digest('hex')
+  return timingSafeHexEqual(expected, signatureHeader)
+}
+
+export function getPlanLimits(tier: PlanTier = 'free') {
+  const plan = PLANS[tier] ?? PLANS.free
   return {
-    maxReportsPerMonth: Infinity,
-    lifetimeCap: false,
-    maxProfiles: Infinity,
-    isPro: true,
-    isFamily: true,
+    maxReportsPerMonth: plan.maxReportsPerMonth,
+    lifetimeCap: plan.lifetimeCap,
+    maxProfiles: plan.maxProfiles,
+    isPro: tier !== 'free',
+    isFamily: tier === 'family_monthly' || tier === 'family_annual',
   }
 }

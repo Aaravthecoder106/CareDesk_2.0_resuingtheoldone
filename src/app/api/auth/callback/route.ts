@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { AFFILIATE_COOKIE_NAME, REF_SLUG_REGEX } from '@/lib/plans'
+import { assignReferrerIfUnset } from '@/lib/billing/webhooks'
 
 const ALLOWED_ROLES = new Set(['caregiver', 'patient'])
 const ALLOWED_HOSTS = new Set(['caredesk.site', 'www.caredesk.site'])
@@ -41,6 +43,12 @@ export async function GET(request: NextRequest) {
             },
           })
           .catch(() => {})
+      }
+
+      // Attach creator affiliate referrer once if present in cookie
+      const refSlug = request.cookies.get(AFFILIATE_COOKIE_NAME)?.value?.trim()
+      if (data.user?.id && refSlug && REF_SLUG_REGEX.test(refSlug)) {
+        await assignReferrerIfUnset(data.user.id, refSlug).catch(() => {})
       }
 
       const forwardedHost = request.headers.get('x-forwarded-host')

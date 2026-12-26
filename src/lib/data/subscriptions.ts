@@ -1,81 +1,105 @@
 import { createAdminSupabaseClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
+import {
+  getCurrentMonthPeriodKey,
+  getPlanConfig,
+  isBillingEnabled,
+  type BillingInterval,
+  type PaidTierId,
+  type TierId,
+} from '@/lib/plans'
+import { activatePaidSubscription } from '@/lib/billing/webhooks'
 import type { PlanTier } from '@/lib/razorpay'
-import { getPlanLimits } from '@/lib/razorpay'
 
-/** All valid plan tier strings stored in the DB */
-const VALID_TIERS: PlanTier[] = [
-  'free',
-  'pro_individual_monthly',
-  'pro_individual_annual',
-  'family_monthly',
-  'family_annual',
-]
-
-/**
- * Get the current user's subscription tier.
- * Unlocked 100% Free & Unlimited: defaults to the highest tier ('family_annual') for all users.
- */
-export async function getUserSubscription(_userId: string): Promise<PlanTier> {
-  return 'family_annual'
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function billingDb(): any {
+  return createAdminSupabaseClient()
 }
 
-/**
- * Check if the user has any active paid subscription.
- * Unlocked 100% Free & Unlimited: all users have Pro/Family access.
- */
-export async function isProUser(_userId: string): Promise<boolean> {
-  return true
+function toLegacyPlanTier(tier: TierId, interval?: BillingInterval | null): PlanTier {
+  if (tier === 'pro') return interval === 'yearly' ? 'pro_individual_annual' : 'pro_individual_monthly'
+  if (tier === 'max') return interval === 'yearly' ? 'family_annual' : 'family_monthly'
+  return 'free'
 }
 
-/**
- * Get the user's monthly report limit.
- * Unlocked 100% Free & Unlimited.
- */
-export async function getUserReportLimit(_userId: string): Promise<number> {
-  return Infinity
+export async function getUserTierId(userId: string): Promise<TierId> {
+  if (!isBillingEnabled()) return 'max'
+
+  const { data } = await billingDb()
+    .from('subscriptions')
+    .select('plan_tier, status, current_period_end')
+    .eq('user_id', userId)
+    .maybeSingle()
+
+  if (!data) return 'free'
+  const active =
+    (data.status === 'active' || data.status === 'trialing') &&
+    (!data.current_period_end || new Date(data.current_period_end).getTime() > Date.now())
+
+  if (active && (data.plan_tier === 'pro' || data.plan_tier === 'max')) {
+    return data.plan_tier
+  }
+  return 'free'
 }
 
-/**
- * Get the user's family/profile limit.
- * Unlocked 100% Free & Unlimited.
- */
-export async function getUserFamilyLimit(_userId: string): Promise<number> {
-  return Infinity
+export async function getUserSubscription(userId: string): Promise<PlanTier> {
+  if (!isBillingEnabled()) return 'family_annual'
+  const { data } = await billingDb()
+    .from('subscriptions')
+    .select('plan_tier, interval, status, current_period_end')
+    .eq('user_id', userId)
+    .maybeSingle()
+
+  if (!data) return 'free'
+  const active =
+    (data.status === 'active' || data.status === 'trialing') &&
+    (!data.current_period_end || new Date(data.current_period_end).getTime() > Date.now())
+
+  if (!active) return 'free'
+  return toLegacyPlanTier(data.plan_tier as TierId, data.interval as BillingInterval | null)
 }
 
-/**
- * Count the user's reports uploaded in the current billing month.
- * For free tier, counts ALL reports (lifetime cap).
- */
+export async function isProUser(userId: string): Promise<boolean> {
+  if (!isBillingEnabled()) return true
+  const tier = await getUserTierId(userId)
+  return tier === 'pro' || tier === 'max'
+}
+
+export async function getUserReportLimit(userId: string): Promise<number> {
+  if (!isBillingEnabled()) return Infinity
+  const tier = await getUserTierId(userId)
+  return getPlanConfig(tier).quotas.pdf_scans_limit
+}
+
+export async function getUserFamilyLimit(userId: string): Promise<number> {
+  if (!isBillingEnabled()) return Infinity
+  const tier = await getUserTierId(userId)
+  const maxCaregivers = getPlanConfig(tier).quotas.max_caregivers
+  return maxCaregivers === -1 ? Infinity : maxCaregivers
+}
+
 export async function getUserReportCount(userId: string): Promise<number> {
-  const tier = await getUserSubscription(userId)
-  const limits = getPlanLimits(tier)
+  const tier = await getUserTierId(userId)
   const supabase = await createClient()
 
-  if (limits.lifetimeCap) {
-    // Free tier: count all reports ever
+  if (!isBillingEnabled() || getPlanConfig(tier).quotas.pdf_quota_period === 'monthly') {
+    const now = new Date()
+    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString()
     const { count } = await supabase
       .from('reports')
       .select('id', { count: 'exact', head: true })
       .eq('patient_id', userId)
+      .gte('created_at', monthStart)
     return count || 0
   }
 
-  // Paid tier: count reports from current month
-  const now = new Date()
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString()
   const { count } = await supabase
     .from('reports')
     .select('id', { count: 'exact', head: true })
     .eq('patient_id', userId)
-    .gte('created_at', monthStart)
   return count || 0
 }
 
-/**
- * Count the user's current family members (accepted only).
- */
 export async function getUserFamilyCount(userId: string): Promise<number> {
   const supabase = await createClient()
   const { count } = await supabase
@@ -86,45 +110,74 @@ export async function getUserFamilyCount(userId: string): Promise<number> {
   return count || 0
 }
 
-/**
- * Upsert a subscription record (used by webhooks and payment verification).
- */
-export async function upsertSubscription(params: {
-  userId: string
-  razorpayOrderId: string
-  razorpayPaymentId: string
-  plan: string
-  status: string
-  currentPeriodStart?: string
-  currentPeriodEnd?: string
-}) {
-  const supabase = createAdminSupabaseClient()
-  const { error } = await supabase
-    .from('subscriptions')
-    .upsert(
-      {
-        user_id: params.userId,
-        razorpay_order_id: params.razorpayOrderId,
-        razorpay_payment_id: params.razorpayPaymentId,
-        plan: params.plan,
-        status: params.status,
-        current_period_start: params.currentPeriodStart || null,
-        current_period_end: params.currentPeriodEnd || null,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'user_id' }
-    )
-  if (error) throw error
+export async function getUsageCounters(userId: string, tier: TierId) {
+  const q = getPlanConfig(tier).quotas
+  const scanPeriodKey = q.pdf_quota_period === 'lifetime' ? 'lifetime' : getCurrentMonthPeriodKey()
+  const aiPeriodKey = q.ai_quota_period === 'lifetime' ? 'lifetime' : getCurrentMonthPeriodKey()
+
+  const keys = Array.from(new Set([scanPeriodKey, aiPeriodKey]))
+  const { data } = await billingDb()
+    .from('usage_counters')
+    .select('period_key, scans_used, ai_questions_used')
+    .eq('user_id', userId)
+    .in('period_key', keys)
+
+  const byKey = new Map<string, { scans_used: number; ai_questions_used: number }>()
+  for (const row of data || []) {
+    byKey.set(row.period_key, row)
+  }
+
+  return {
+    scansUsed: byKey.get(scanPeriodKey)?.scans_used ?? 0,
+    aiQuestionsUsed: byKey.get(aiPeriodKey)?.ai_questions_used ?? 0,
+    scansLimit: q.pdf_scans_limit,
+    aiQuestionsLimit: q.ai_questions_limit,
+  }
 }
 
 /**
- * Cancel a subscription (set status to 'canceled', plan to 'free').
+ * Atomic pre-flight quota check (no-op returning allowed=true when BILLING_ENABLED=false).
  */
+export async function checkAndIncrementQuota(
+  userId: string,
+  kind: 'scan' | 'ai'
+): Promise<{ allowed: boolean; currentCount: number; limit: number; tier: TierId }> {
+  if (!isBillingEnabled()) {
+    return { allowed: true, currentCount: 0, limit: -1, tier: 'max' }
+  }
+
+  const tier = await getUserTierId(userId)
+  const q = getPlanConfig(tier).quotas
+  const periodKey =
+    kind === 'scan'
+      ? q.pdf_quota_period === 'lifetime'
+        ? 'lifetime'
+        : getCurrentMonthPeriodKey()
+      : q.ai_quota_period === 'lifetime'
+        ? 'lifetime'
+        : getCurrentMonthPeriodKey()
+  const limit = kind === 'scan' ? q.pdf_scans_limit : q.ai_questions_limit
+
+  const { data, error } = await billingDb().rpc('increment_usage_counter', {
+    p_user_id: userId,
+    p_period_key: periodKey,
+    p_kind: kind,
+    p_limit: limit,
+  })
+  if (error) throw error
+  const row = Array.isArray(data) ? data[0] : data
+  return {
+    allowed: !!row?.allowed,
+    currentCount: Number(row?.current_count ?? 0),
+    limit,
+    tier,
+  }
+}
+
 export async function cancelSubscription(userId: string) {
-  const supabase = createAdminSupabaseClient()
-  const { error } = await supabase
+  const { error } = await billingDb()
     .from('subscriptions')
-    .update({ plan: 'free', status: 'canceled', updated_at: new Date().toISOString() })
+    .update({ status: 'canceled', cancel_at_period_end: true, updated_at: new Date().toISOString() })
     .eq('user_id', userId)
   if (error) throw error
 }
@@ -133,114 +186,95 @@ export type CompleteOrderResult =
   | { ok: true; plan: string; userId: string; alreadyCompleted: boolean }
   | { ok: false; error: string }
 
-/**
- * Activate a subscription from a completed Razorpay order — the single path
- * used by both /api/razorpay/verify and the payment.captured webhook.
- *
- * Reads plan/amount from the server-side razorpay_orders row (never from the
- * client), computes the period, upserts the subscription, and flips the order
- * to 'completed'. If the order was already completed this returns success
- * WITHOUT extending the period again (replay protection), so a webhook and
- * the client verify call can race safely.
- */
 export async function completeRazorpayOrder(
   orderId: string,
   paymentId: string
 ): Promise<CompleteOrderResult> {
-  const supabase = createAdminSupabaseClient()
-
-  const { data: order, error: orderError } = await supabase
+  const db = billingDb()
+  const { data: order, error: orderError } = await db
     .from('razorpay_orders')
-    .select('order_id, user_id, plan, amount, status')
+    .select('order_id, user_id, plan_tier, interval, status')
     .eq('order_id', orderId)
-    .single()
+    .maybeSingle()
+
   if (orderError || !order) return { ok: false, error: 'unknown order' }
-  if (!VALID_TIERS.includes(order.plan as PlanTier) || order.plan === 'free') {
-    return { ok: false, error: 'invalid plan on order' }
-  }
-
   if (order.status === 'completed') {
-    return { ok: true, plan: order.plan, userId: order.user_id, alreadyCompleted: true }
+    return {
+      ok: true,
+      plan: toLegacyPlanTier(order.plan_tier, order.interval),
+      userId: order.user_id,
+      alreadyCompleted: true,
+    }
   }
 
-  // Flip the order to 'completed' FIRST, guarded by status='created'. The
-  // guarded update is the idempotency lock: if the webhook and the client
-  // verify call race, exactly one of them wins (rows returned) and proceeds
-  // to activate; the loser sees zero rows and treats the order as already
-  // completed. This prevents both double-activation and the crash-window
-  // where the order is marked done but the subscription was never written.
   const now = new Date()
-  const { data: lockedRows, error: lockError } = await supabase
+  const { data: lockedRows, error: lockError } = await db
     .from('razorpay_orders')
-    .update({ status: 'completed', completed_at: now.toISOString() })
+    .update({ status: 'completed', payment_id: paymentId, completed_at: now.toISOString() })
     .eq('order_id', orderId)
     .eq('status', 'created')
     .select('order_id')
 
   if (lockError) return { ok: false, error: `order lock: ${lockError.message}` }
   if (!lockedRows || lockedRows.length === 0) {
-    // Another path (webhook vs verify race, or a replay) already completed it.
-    return { ok: true, plan: order.plan, userId: order.user_id, alreadyCompleted: true }
-  }
-
-  const periodEnd = new Date(now)
-  if (order.plan.includes('monthly')) {
-    periodEnd.setMonth(periodEnd.getMonth() + 1)
-  } else {
-    periodEnd.setFullYear(periodEnd.getFullYear() + 1)
-  }
-
-  try {
-    await upsertSubscription({
+    return {
+      ok: true,
+      plan: toLegacyPlanTier(order.plan_tier, order.interval),
       userId: order.user_id,
-      razorpayOrderId: orderId,
-      razorpayPaymentId: paymentId,
-      plan: order.plan,
-      status: 'active',
-      currentPeriodStart: now.toISOString(),
-      currentPeriodEnd: periodEnd.toISOString(),
-    })
-  } catch (subError) {
-    // Activation failed AFTER the order was locked as completed — revert the
-    // lock so a webhook retry can re-run activation instead of losing the
-    // payment (the upsert failure would otherwise leave the user unpaid).
-    await supabase
-      .from('razorpay_orders')
-      .update({ status: 'created', completed_at: null })
-      .eq('order_id', orderId)
-      .eq('status', 'completed')
-    throw subError
+      alreadyCompleted: true,
+    }
   }
 
-  return { ok: true, plan: order.plan, userId: order.user_id, alreadyCompleted: false }
+  await activatePaidSubscription({
+    userId: order.user_id,
+    gateway: 'razorpay',
+    planTier: order.plan_tier as PaidTierId,
+    interval: order.interval as BillingInterval,
+    currency: 'INR',
+    externalOrderId: orderId,
+    externalPaymentId: paymentId,
+  })
+
+  return {
+    ok: true,
+    plan: toLegacyPlanTier(order.plan_tier, order.interval),
+    userId: order.user_id,
+    alreadyCompleted: false,
+  }
 }
 
-/**
- * Get subscription details for the settings/billing page.
- */
 export async function getSubscriptionDetails(userId: string) {
-  const supabase = createAdminSupabaseClient()
-  const { data } = await supabase
+  const { data } = await billingDb()
     .from('subscriptions')
     .select('*')
     .eq('user_id', userId)
-    .single()
+    .maybeSingle()
 
   if (!data) {
     return {
       tier: 'free' as PlanTier,
+      tierId: 'free' as TierId,
+      gateway: null as string | null,
       status: 'active',
-      currentPeriodEnd: null,
-      razorpayPaymentId: null,
+      currentPeriodEnd: null as string | null,
+      cancelAtPeriodEnd: false,
+      razorpayPaymentId: null as string | null,
     }
   }
 
-  const isActive = data.status === 'active' && VALID_TIERS.includes(data.plan as PlanTier) && data.plan !== 'free'
+  const isActive =
+    (data.status === 'active' || data.status === 'trialing') &&
+    (data.plan_tier === 'pro' || data.plan_tier === 'max')
+
+  const tierId: TierId = isActive ? data.plan_tier : 'free'
 
   return {
-    tier: (isActive ? data.plan : 'free') as PlanTier,
+    tier: toLegacyPlanTier(tierId, data.interval),
+    tierId,
+    gateway: data.gateway ?? null,
     status: data.status,
-    currentPeriodEnd: data.current_period_end,
-    razorpayPaymentId: data.razorpay_payment_id,
+    currentPeriodEnd: data.current_period_end ?? null,
+    cancelAtPeriodEnd: !!data.cancel_at_period_end,
+    razorpayPaymentId: data.external_payment_id ?? null,
   }
 }
