@@ -113,6 +113,12 @@ export default function Home() {
             >
               For Caregivers
             </a>
+            <Link
+              href="/pricing"
+              className="px-3.5 py-1.5 rounded-full hover:text-[#0F172A] hover:bg-[#0F172A]/[0.04] transition-colors"
+            >
+              Pricing
+            </Link>
           </div>
 
           <div className="flex items-center gap-2">
@@ -785,17 +791,26 @@ export default function Home() {
           </div>
 
           <div className="md:col-span-3 space-y-2.5 text-[13.5px]">
-            <p className="font-semibold text-[#0F172A]">Company</p>
+            <p className="font-semibold text-[#0F172A]">Company &amp; Legal</p>
             <div className="flex flex-col gap-2 text-[#64748B]">
+              <Link href="/pricing" className="hover:text-[#0F172A] transition-colors">Pricing</Link>
               <Link href="/about" className="hover:text-[#0F172A] transition-colors">About Us</Link>
+              <Link href="/contact" className="hover:text-[#0F172A] transition-colors">Contact</Link>
               <Link href="/privacy" className="hover:text-[#0F172A] transition-colors">Privacy Policy</Link>
+              <Link href="/terms" className="hover:text-[#0F172A] transition-colors">Terms of Service</Link>
+              <Link href="/refund-policy" className="hover:text-[#0F172A] transition-colors">Refund Policy</Link>
             </div>
           </div>
         </div>
 
         <div className="max-w-[1220px] mx-auto mt-10 pt-6 border-t border-[#0F172A]/[0.06] flex flex-col sm:flex-row items-center justify-between gap-2 text-[12px] text-[#94A3B8]">
-          <span>© {new Date().getFullYear()} CareDesk. All rights reserved.</span>
-          <span>Informational AI summaries — always consult a licensed physician for medical decisions.</span>
+          <div className="text-center sm:text-left space-y-0.5">
+            <p>© {new Date().getFullYear()} CareDesk · Founded by Aarav Kumar. All rights reserved.</p>
+            <p className="text-[11px] text-[#94A3B8]/80">
+              Udyam: UDYAM-BR-22-0031165 · Legal billing holder (Co-founder): Niranjan Kumar · 1874, Sadar Munger, Bihar 811201
+            </p>
+          </div>
+          <span className="text-center sm:text-right">Informational AI summaries — always consult a licensed physician for medical decisions.</span>
         </div>
       </footer>
     </div>

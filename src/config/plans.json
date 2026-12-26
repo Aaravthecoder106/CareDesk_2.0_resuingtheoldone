@@ -1,0 +1,117 @@
+{
+  "currency_routing": {
+    "default_region": "GLOBAL_NRI",
+    "india_country_code": "IN"
+  },
+  "plans": {
+    "free": {
+      "tier_id": "free",
+      "name": "Starter",
+      "badge": null,
+      "pricing": {
+        "GLOBAL_NRI": {
+          "currency": "USD",
+          "monthly": 0,
+          "yearly": 0,
+          "gateway": null
+        },
+        "IN": {
+          "currency": "INR",
+          "monthly": 0,
+          "yearly": 0,
+          "gateway": null
+        }
+      },
+      "quotas": {
+        "max_patients": 1,
+        "max_caregivers": 1,
+        "pdf_scans_limit": 3,
+        "pdf_quota_period": "lifetime",
+        "ai_questions_limit": 3,
+        "ai_quota_period": "lifetime",
+        "whatsapp_pdf_forwarding": false,
+        "whatsapp_proactive_alerts": false,
+        "doctor_summary_export": false,
+        "history_retention_days": 30
+      }
+    },
+    "pro": {
+      "tier_id": "pro",
+      "name": "Care Pro",
+      "badge": "RECOMMENDED",
+      "pricing": {
+        "GLOBAL_NRI": {
+          "currency": "USD",
+          "monthly": 5.99,
+          "yearly": 49.00,
+          "gateway": "dodo_payments",
+          "dodo_product_id_monthly": "pdt_dodo_pro_monthly_usd",
+          "dodo_product_id_yearly": "pdt_dodo_pro_yearly_usd"
+        },
+        "IN": {
+          "currency": "INR",
+          "monthly": 499,
+          "yearly": 3999,
+          "gateway": "razorpay",
+          "razorpay_plan_id_monthly": "plan_rzp_pro_monthly_inr",
+          "razorpay_plan_id_yearly": "plan_rzp_pro_yearly_inr"
+        }
+      },
+      "quotas": {
+        "max_patients": 2,
+        "max_caregivers": 3,
+        "pdf_scans_limit": 20,
+        "pdf_quota_period": "monthly",
+        "ai_questions_limit": 40,
+        "ai_quota_period": "monthly",
+        "whatsapp_pdf_forwarding": true,
+        "whatsapp_proactive_alerts": true,
+        "doctor_summary_export": false,
+        "history_retention_days": -1
+      }
+    },
+    "max": {
+      "tier_id": "max",
+      "name": "Family Max",
+      "badge": "BEST FOR MULTI-PARENT CARE",
+      "pricing": {
+        "GLOBAL_NRI": {
+          "currency": "USD",
+          "monthly": 11.99,
+          "yearly": 99.00,
+          "gateway": "dodo_payments",
+          "dodo_product_id_monthly": "pdt_dodo_max_monthly_usd",
+          "dodo_product_id_yearly": "pdt_dodo_max_yearly_usd"
+        },
+        "IN": {
+          "currency": "INR",
+          "monthly": 999,
+          "yearly": 7999,
+          "gateway": "razorpay",
+          "razorpay_plan_id_monthly": "plan_rzp_max_monthly_inr",
+          "razorpay_plan_id_yearly": "plan_rzp_max_yearly_inr"
+        }
+      },
+      "quotas": {
+        "max_patients": 6,
+        "max_caregivers": -1,
+        "pdf_scans_limit": 60,
+        "pdf_quota_period": "monthly",
+        "ai_questions_limit": 200,
+        "ai_quota_period": "monthly",
+        "whatsapp_pdf_forwarding": true,
+        "whatsapp_proactive_alerts": true,
+        "doctor_summary_export": true,
+        "history_retention_days": -1
+      }
+    }
+  },
+  "affiliate_config": {
+    "commission_rate": 0.25,
+    "attribution_window_days": 30,
+    "trigger_events": [
+      "dodo.payment.succeeded",
+      "razorpay.payment.captured"
+    ]
+  }
+}

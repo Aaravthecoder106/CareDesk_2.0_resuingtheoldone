@@ -49,11 +49,17 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith('/sign-in') ||
     pathname.startsWith('/sign-up') ||
     pathname.startsWith('/preview') ||
+    pathname.startsWith('/pricing') ||
     pathname.startsWith('/about') ||
     pathname.startsWith('/privacy') ||
+    pathname.startsWith('/terms') ||
+    pathname.startsWith('/refund-policy') ||
+    pathname.startsWith('/contact') ||
     pathname.startsWith('/api/public') ||
     pathname.startsWith('/api/auth') ||
-    pathname.startsWith('/api/razorpay/webhook')
+    pathname.startsWith('/api/razorpay/webhook') ||
+    pathname.startsWith('/api/webhooks/razorpay') ||
+    pathname.startsWith('/api/webhooks/dodo')
 
   // If user is not signed in and attempting to access a protected route
   if (!user && !isPublicRoute) {
