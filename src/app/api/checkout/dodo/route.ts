@@ -12,7 +12,7 @@ const checkoutSchema = z.object({
 export async function POST(request: NextRequest) {
   if (!isBillingEnabled() || !isDodoConfigured()) {
     return NextResponse.json(
-      { error: 'International paid checkout is rolling out shortly. Enjoy Free Beta access for now.' },
+      { error: 'International checkout is temporarily unavailable. Please try again shortly.' },
       { status: 503 }
     )
   }

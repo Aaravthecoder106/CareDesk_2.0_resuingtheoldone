@@ -41,9 +41,9 @@ export async function GET() {
 
     return NextResponse.json({
       billingEnabled,
-      tier: billingEnabled ? tierId : 'unlimited',
+      tier: billingEnabled ? tierId : 'starter',
       plan: {
-        name: billingEnabled ? plan.name : 'CareDesk Free Beta',
+        name: billingEnabled ? plan.name : 'CareDesk Starter',
         priceGlobal: billingEnabled ? `$${plan.pricing.GLOBAL_NRI.monthly}/mo` : '$0',
         priceIndia: billingEnabled ? `₹${plan.pricing.IN.monthly}/mo` : '₹0',
         quotas: plan.quotas,

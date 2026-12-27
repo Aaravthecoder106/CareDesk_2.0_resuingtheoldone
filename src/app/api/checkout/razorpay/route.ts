@@ -13,7 +13,7 @@ const checkoutSchema = z.object({
 export async function POST(request: NextRequest) {
   if (!isBillingEnabled() || !isRazorpayConfigured()) {
     return NextResponse.json(
-      { error: 'INR paid checkout is rolling out shortly. Enjoy Free Beta access for now.' },
+      { error: 'INR checkout is temporarily unavailable. Please try again shortly.' },
       { status: 503 }
     )
   }

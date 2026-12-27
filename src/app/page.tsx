@@ -30,7 +30,7 @@ const TRUST_ITEMS = [
   'Zero-guess lab extraction',
   '10-second Care Code pairing',
   'Multi-patient switching',
-  '100% free & unlimited',
+  'Confirmed before alerts fire',
 ]
 
 const SAMPLE_LAB_TRANSLATIONS = [
@@ -90,7 +90,7 @@ export default function Home() {
             </Link>
             <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold tracking-[0.08em] uppercase bg-[#0F766E]/10 text-[#0F766E] border border-[#0F766E]/15">
               <span className="size-1.5 rounded-full bg-[#0F766E]" />
-              Free Beta
+              Early Access
             </span>
           </div>
 
@@ -734,7 +734,7 @@ export default function Home() {
             />
             <div className="relative max-w-2xl mx-auto space-y-6">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5EEAD4]">
-                100% Free &amp; Unlimited
+                Private Family Care
               </span>
               <h2 className="font-serif text-[clamp(2.2rem,4.5vw,3.8rem)] leading-[1.06] tracking-[-0.02em]">
                 Built for the people looking out for the ones they <span className="italic text-[#5EEAD4]">love.</span>

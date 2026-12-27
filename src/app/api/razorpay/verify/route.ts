@@ -2,12 +2,11 @@ import { NextResponse } from 'next/server'
 
 /**
  * POST /api/razorpay/verify
- * CareDesk is 100% free and unlimited; verification is a no-op success.
+ * Verification is performed server-side via signed webhooks (/api/webhooks/razorpay).
  */
 export async function POST() {
-  return NextResponse.json({
-    ok: true,
-    verified: true,
-    message: 'All features are 100% free and unlocked.',
-  })
+  return NextResponse.json(
+    { ok: false, error: 'Payment verification is handled automatically via signed webhook events.' },
+    { status: 410 }
+  )
 }

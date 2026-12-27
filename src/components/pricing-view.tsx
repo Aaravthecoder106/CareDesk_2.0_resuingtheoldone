@@ -51,7 +51,7 @@ export function PricingView({ initialRegion }: PricingViewProps) {
           Calm family care, <span className="italic text-[#0F766E]">priced fairly</span>
         </h1>
         <p className="mt-4 text-[16.5px] leading-relaxed text-[#475569]">
-          Start free forever with web uploads and Care Code pairing. Upgrade when your family needs
+          Start with the Starter plan for web uploads and Care Code pairing. Upgrade when your family needs
           higher monthly scan limits, more caregivers, and long-term history.
         </p>
 
@@ -259,7 +259,7 @@ export function PricingView({ initialRegion }: PricingViewProps) {
                   }`}
                 >
                   <span>
-                    {planKey === 'free' ? 'Start Free' : `Get Started (Free Beta Access)`}
+                    {planKey === 'free' ? 'Start with Starter' : `Choose ${plan.name}`}
                   </span>
                   <ArrowRight className="size-4" />
                 </Link>
@@ -275,7 +275,7 @@ export function PricingView({ initialRegion }: PricingViewProps) {
           <ShieldCheck className="size-5 text-[#0F766E] shrink-0 mt-0.5" />
           <p>
             <strong className="text-[#0F172A]">7-day first-time refund guarantee</strong> (under 5 paid scans).
-            Paid checkout is rolling out shortly — during Free Beta, all features below are open to try.
+            Cancel anytime from Account Settings. Domestic INR via Razorpay · International USD via Dodo Payments.
           </p>
         </div>
         <div className="flex items-center gap-4 shrink-0 text-[13px] font-medium">

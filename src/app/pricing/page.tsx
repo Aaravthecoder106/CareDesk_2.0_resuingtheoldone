@@ -7,7 +7,7 @@ import { PricingView } from '@/components/pricing-view'
 export const metadata: Metadata = {
   title: 'Pricing',
   description:
-    'CareDesk plans in INR (India via Razorpay) and USD (Global via Dodo Payments). Start free forever and upgrade as your family grows.',
+    'CareDesk plans in INR (India via Razorpay) and USD (Global via Dodo Payments). Start with Starter and upgrade as your family grows.',
 }
 
 export default async function PricingPage() {

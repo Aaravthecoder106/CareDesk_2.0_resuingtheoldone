@@ -250,16 +250,16 @@ export default function SettingsPage() {
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-[15px] font-semibold text-[#0F172A]">
-                    {billing?.plan.name || 'CareDesk Free Beta'}
+                    {billing?.plan.name || 'CareDesk Starter'}
                   </span>
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">
-                    {billing?.billingEnabled ? billing.subscription.status : 'Free Beta Active'}
+                    {billing?.billingEnabled ? billing.subscription.status : 'Active'}
                   </span>
                 </div>
                 <p className="text-[13px] text-[#64748B] mt-1">
                   {billing?.billingEnabled
                     ? `${billing.usage.scansUsed} / ${billing.usage.scansLimit} scans · ${billing.usage.aiQuestionsUsed} / ${billing.usage.aiQuestionsLimit} AI Q&As`
-                    : 'All features are currently open while paid Razorpay/Dodo plans roll out.'}
+                    : 'Manage your CareDesk plan, allowances, and billing details.'}
                 </p>
               </div>
               <Link

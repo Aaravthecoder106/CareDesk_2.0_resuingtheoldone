@@ -2,11 +2,11 @@ import { NextResponse } from 'next/server'
 
 /**
  * POST /api/razorpay/cancel
- * CareDesk is 100% free and unlimited.
+ * Legacy endpoint retained for compatibility.
  */
 export async function POST() {
-  return NextResponse.json({
-    ok: true,
-    message: 'CareDesk is 100% free and unlimited forever.',
-  })
+  return NextResponse.json(
+    { ok: false, error: 'Subscription cancellation is managed via Account Settings or billing support.' },
+    { status: 410 }
+  )
 }

@@ -22,7 +22,7 @@ const translations = {
     'home.hero.title1': 'Your health,',
     'home.hero.title2': 'understood',
     'home.hero.subtitle': 'CareDesk is an AI-powered platform that turns your medical reports into actionable insights. Upload, chat, visualize, and share — all in one place.',
-    'home.hero.getStarted': 'Get started free',
+    'home.hero.getStarted': 'Get started',
     'home.hero.signIn': 'Sign in',
     'home.hero.goToDashboard': 'Go to Dashboard',
     'home.features.title': 'Everything you need',
@@ -183,10 +183,10 @@ const translations = {
     'upgrade.pro.subtitle': 'For ultimate peace of mind',
     'upgrade.pro.price': '$10',
     'upgrade.pro.period': '/mo',
-    'upgrade.pro.feature1': 'Unlimited report storage',
+    'upgrade.pro.feature1': 'Extended report history',
     'upgrade.pro.feature2': 'Priority AI Analysis',
     'upgrade.pro.feature3': 'Advanced Analytics & Trend Tracking',
-    'upgrade.pro.feature4': 'Unlimited Family Members',
+    'upgrade.pro.feature4': 'Up to 3 paired caregivers',
     'upgrade.pro.upgradeNow': 'Upgrade Now',
 
     // Feedback

@@ -34,7 +34,7 @@ export default function RefundPolicyPage() {
           <div className="mt-8 space-y-6 text-[16px] leading-relaxed text-[#475569]">
             <p>
               We want every family using <strong className="text-[#0F172A]">{LEGAL.brand}</strong> to feel
-              confident before paying. Because {LEGAL.brand} offers a <strong className="text-[#0F172A]">Forever Free Starter Tier</strong>{' '}
+              confident before paying. Because {LEGAL.brand} offers a <strong className="text-[#0F172A]">Starter Tier</strong>{' '}
               to try the core experience first, our refund and cancellation terms are clear and straightforward.
             </p>
 
