@@ -1,23 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Public_Sans, Instrument_Serif } from "next/font/google";
 import { Providers } from "@/components/providers";
 import { NavigationProgress } from "@/components/navigation-progress";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
-
-const publicSans = Public_Sans({
-  variable: "--font-public-sans",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
-
-const instrumentSerif = Instrument_Serif({
-  variable: "--font-instrument-serif",
-  subsets: ["latin"],
-  weight: ["400"],
-  style: ["normal", "italic"],
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.caredesk.site"),
@@ -61,15 +47,20 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+        <link
+          href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Public+Sans:wght@400;500;600;700&display=swap"
+          rel="stylesheet"
+        />
         {/* eslint-disable-next-line @next/next/no-page-custom-font */}
         <link
           href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
           rel="stylesheet"
         />
       </head>
-      <body
-        className={`${publicSans.variable} ${instrumentSerif.variable} antialiased`}
-      >
+      <body className="antialiased">
         <Suspense fallback={null}>
           <NavigationProgress />
         </Suspense>
