@@ -1,32 +1,65 @@
 'use client'
 
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { Check, ArrowRight, ShieldCheck, Globe2, IndianRupee } from 'lucide-react'
+import { Check, ArrowRight, ShieldCheck, Globe2, IndianRupee, Loader2 } from 'lucide-react'
 import plansConfig from '@/config/plans.json'
+import { useUser } from '@/components/auth-context'
 
 type RegionKey = 'IN' | 'GLOBAL_NRI'
 type IntervalKey = 'monthly' | 'yearly'
+type PlanKey = 'free' | 'pro' | 'max'
 
 interface PricingViewProps {
   initialRegion: RegionKey
 }
 
-const PLAN_ORDER = ['free', 'pro', 'max'] as const
+const PLAN_ORDER: readonly PlanKey[] = ['free', 'pro', 'max']
 
-const PLAN_DESCRIPTIONS: Record<(typeof PLAN_ORDER)[number], string> = {
+const PLAN_DESCRIPTIONS: Record<PlanKey, string> = {
   free: 'Try CareDesk calmly with one loved one before upgrading.',
   pro: 'Ongoing peace of mind for families monitoring 1–2 parents.',
   max: 'Built for multi-parent households and sibling care teams.',
 }
 
+declare global {
+  interface Window {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    Razorpay?: new (options: Record<string, any>) => { open: () => void }
+  }
+}
+
+function loadRazorpayScript(): Promise<boolean> {
+  if (typeof window === 'undefined') return Promise.resolve(false)
+  if (window.Razorpay) return Promise.resolve(true)
+  return new Promise((resolve) => {
+    const existing = document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]')
+    if (existing) {
+      existing.addEventListener('load', () => resolve(true))
+      existing.addEventListener('error', () => resolve(false))
+      return
+    }
+    const script = document.createElement('script')
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js'
+    script.async = true
+    script.onload = () => resolve(true)
+    script.onerror = () => resolve(false)
+    document.body.appendChild(script)
+  })
+}
+
 export function PricingView({ initialRegion }: PricingViewProps) {
+  const router = useRouter()
+  const { user, isSignedIn } = useUser()
   const [region, setRegion] = useState<RegionKey>(initialRegion)
   const [interval, setInterval] = useState<IntervalKey>('monthly')
+  const [loadingPlan, setLoadingPlan] = useState<PlanKey | null>(null)
+  const [checkoutError, setCheckoutError] = useState('')
 
   const isIndia = region === 'IN'
 
-  function formatPrice(planKey: (typeof PLAN_ORDER)[number]) {
+  function formatPrice(planKey: PlanKey) {
     const pricing = plansConfig.plans[planKey].pricing[region]
     const amount = interval === 'monthly' ? pricing.monthly : pricing.yearly
     if (amount === 0) return isIndia ? '₹0' : '$0'
@@ -35,10 +68,80 @@ export function PricingView({ initialRegion }: PricingViewProps) {
       : `$${amount.toFixed(2).replace(/\.00$/, '')}`
   }
 
-  function yearlySavingsPercent(planKey: (typeof PLAN_ORDER)[number]) {
+  function yearlySavingsPercent(planKey: PlanKey) {
     const pricing = plansConfig.plans[planKey].pricing[region]
     if (pricing.monthly <= 0) return 0
     return Math.round(((pricing.monthly * 12 - pricing.yearly) / (pricing.monthly * 12)) * 100)
+  }
+
+  async function handleSelectPlan(planKey: PlanKey) {
+    setCheckoutError('')
+
+    if (planKey === 'free') {
+      router.push(isSignedIn ? '/dashboard' : '/sign-up')
+      return
+    }
+
+    if (!isSignedIn) {
+      const currency = isIndia ? 'INR' : 'USD'
+      router.push(`/sign-up?plan=${planKey}&interval=${interval}&currency=${currency}`)
+      return
+    }
+
+    setLoadingPlan(planKey)
+    try {
+      if (isIndia) {
+        const res = await fetch('/api/checkout/razorpay', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ planTier: planKey, interval }),
+        })
+        const data = await res.json()
+        if (!res.ok) {
+          throw new Error(data.error || 'Could not start Razorpay checkout.')
+        }
+
+        const loaded = await loadRazorpayScript()
+        if (!loaded || !window.Razorpay) {
+          throw new Error('Could not load Razorpay Checkout. Please check your connection.')
+        }
+
+        const rzp = new window.Razorpay({
+          key: data.keyId,
+          amount: data.amount,
+          currency: data.currency,
+          order_id: data.orderId,
+          name: 'CareDesk',
+          description: `${plansConfig.plans[planKey].name} (${interval})`,
+          prefill: {
+            name: user?.fullName || undefined,
+            email: user?.email || undefined,
+          },
+          theme: { color: '#0F766E' },
+          handler: () => {
+            router.push('/dashboard/settings?billing=processing')
+          },
+          modal: {
+            ondismiss: () => setLoadingPlan(null),
+          },
+        })
+        rzp.open()
+      } else {
+        const res = await fetch('/api/checkout/dodo', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ planTier: planKey, interval }),
+        })
+        const data = await res.json()
+        if (!res.ok || !data.checkout_url) {
+          throw new Error(data.error || 'Could not start Dodo Payments checkout.')
+        }
+        window.location.assign(data.checkout_url)
+      }
+    } catch (err) {
+      setCheckoutError(err instanceof Error ? err.message : 'Checkout failed. Please try again.')
+      setLoadingPlan(null)
+    }
   }
 
   return (
@@ -67,7 +170,7 @@ export function PricingView({ initialRegion }: PricingViewProps) {
               onClick={() => setInterval('monthly')}
               className={`px-4 py-1.5 rounded-full text-[13px] font-semibold transition-colors ${
                 interval === 'monthly'
-                  ? 'bg-[#0F172A] text-white'
+                  ? 'bg-[#0F766E] text-white'
                   : 'text-[#475569] hover:text-[#0F172A]'
               }`}
             >
@@ -78,7 +181,7 @@ export function PricingView({ initialRegion }: PricingViewProps) {
               onClick={() => setInterval('yearly')}
               className={`px-4 py-1.5 rounded-full text-[13px] font-semibold transition-colors inline-flex items-center gap-1.5 ${
                 interval === 'yearly'
-                  ? 'bg-[#0F172A] text-white'
+                  ? 'bg-[#0F766E] text-white'
                   : 'text-[#475569] hover:text-[#0F172A]'
               }`}
             >
@@ -86,7 +189,7 @@ export function PricingView({ initialRegion }: PricingViewProps) {
               <span
                 className={`text-[10.5px] px-1.5 py-0.5 rounded-full font-semibold ${
                   interval === 'yearly'
-                    ? 'bg-[#0F766E] text-white'
+                    ? 'bg-white/20 text-white'
                     : 'bg-[#0F766E]/10 text-[#0F766E]'
                 }`}
               >
@@ -104,7 +207,7 @@ export function PricingView({ initialRegion }: PricingViewProps) {
               type="button"
               onClick={() => setRegion('IN')}
               className={`px-3.5 py-1.5 rounded-full text-[13px] font-semibold transition-colors inline-flex items-center gap-1 ${
-                isIndia ? 'bg-[#0F766E] text-white' : 'text-[#475569] hover:text-[#0F172A]'
+                isIndia ? 'bg-[#0F172A] text-white' : 'text-[#475569] hover:text-[#0F172A]'
               }`}
             >
               <IndianRupee className="size-3.5" />
@@ -114,7 +217,7 @@ export function PricingView({ initialRegion }: PricingViewProps) {
               type="button"
               onClick={() => setRegion('GLOBAL_NRI')}
               className={`px-3.5 py-1.5 rounded-full text-[13px] font-semibold transition-colors inline-flex items-center gap-1 ${
-                !isIndia ? 'bg-[#0F766E] text-white' : 'text-[#475569] hover:text-[#0F172A]'
+                !isIndia ? 'bg-[#0F172A] text-white' : 'text-[#475569] hover:text-[#0F172A]'
               }`}
             >
               <Globe2 className="size-3.5" />
@@ -128,6 +231,15 @@ export function PricingView({ initialRegion }: PricingViewProps) {
             ? 'Domestic INR payments processed securely via Razorpay (UPI, Autopay, Cards & Netbanking).'
             : 'International USD payments processed securely via Dodo Payments (Merchant of Record).'}
         </p>
+
+        {checkoutError && (
+          <div
+            role="alert"
+            className="mt-5 mx-auto max-w-lg rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13.5px] text-amber-900"
+          >
+            {checkoutError}
+          </div>
+        )}
       </div>
 
       {/* Plan Cards */}
@@ -135,6 +247,7 @@ export function PricingView({ initialRegion }: PricingViewProps) {
         {PLAN_ORDER.map((planKey) => {
           const plan = plansConfig.plans[planKey]
           const isPro = planKey === 'pro'
+          const isBusy = loadingPlan === planKey
           const q = plan.quotas
 
           const features: { label: string; soon?: boolean }[] = [
@@ -163,7 +276,7 @@ export function PricingView({ initialRegion }: PricingViewProps) {
             features.push({ label: 'WhatsApp lab forwarding & alerts', soon: true })
           }
           if (q.doctor_summary_export) {
-            features.push({ label: 'Doctor-ready summary PDF export', soon: true })
+            features.push({ label: 'Doctor-ready summary PDF export' })
           }
 
           return (
@@ -246,23 +359,24 @@ export function PricingView({ initialRegion }: PricingViewProps) {
               </div>
 
               <div className="mt-8 pt-6 border-t border-current/10">
-                <Link
-                  href={
-                    planKey === 'free'
-                      ? '/sign-up'
-                      : `/sign-up?plan=${planKey}&currency=${isIndia ? 'INR' : 'USD'}`
-                  }
-                  className={`w-full inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-[14px] font-semibold transition-all active:scale-[0.98] ${
+                <button
+                  type="button"
+                  disabled={loadingPlan !== null}
+                  onClick={() => handleSelectPlan(planKey)}
+                  className={`w-full inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-[14px] font-semibold transition-all active:scale-[0.98] disabled:opacity-60 ${
                     isPro
                       ? 'bg-[#0F766E] text-white hover:bg-[#0D655E]'
                       : 'bg-[#0F172A] text-white hover:bg-[#1E293B]'
                   }`}
                 >
+                  {isBusy ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : null}
                   <span>
                     {planKey === 'free' ? 'Start with Starter' : `Choose ${plan.name}`}
                   </span>
-                  <ArrowRight className="size-4" />
-                </Link>
+                  {!isBusy && <ArrowRight className="size-4" />}
+                </button>
               </div>
             </div>
           )
