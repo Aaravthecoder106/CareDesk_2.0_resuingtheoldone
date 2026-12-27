@@ -86,7 +86,7 @@ export default function Home() {
         >
           <div className="flex items-center gap-2.5">
             <Link href="/" className="flex items-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0F766E] rounded-md">
-              <Logo size="md" />
+              <Logo size="md" href={false} />
             </Link>
             <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold tracking-[0.08em] uppercase bg-[#0F766E]/10 text-[#0F766E] border border-[#0F766E]/15">
               <span className="size-1.5 rounded-full bg-[#0F766E]" />
