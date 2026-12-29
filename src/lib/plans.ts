@@ -27,6 +27,16 @@ export function getRazorpayAmountPaise(tier: PaidTierId, interval: BillingInterv
   return Math.round(inr * 100)
 }
 
+/** Minor currency units for Razorpay orders (paise for INR, cents for USD). */
+export function getRazorpayOrderAmount(
+  tier: PaidTierId,
+  interval: BillingInterval,
+  currency: 'INR' | 'USD'
+): number {
+  const region: BillingRegion = currency === 'INR' ? 'IN' : 'GLOBAL_NRI'
+  return Math.round(PLANS_CONFIG.plans[tier].pricing[region][interval] * 100)
+}
+
 export function getDodoProductId(tier: PaidTierId, interval: BillingInterval): string | null {
   const envMap: Record<PaidTierId, Record<BillingInterval, string | undefined>> = {
     pro: {

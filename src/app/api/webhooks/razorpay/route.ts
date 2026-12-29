@@ -53,11 +53,12 @@ export async function POST(request: NextRequest) {
 
       const { data: order } = await admin
         .from('razorpay_orders')
-        .select('order_id, user_id, plan_tier, interval, amount_paise, status')
+        .select('order_id, user_id, plan_tier, interval, amount_paise, currency, status')
         .eq('order_id', orderId)
         .maybeSingle()
 
       if (order && isValidPaidTier(order.plan_tier) && isValidInterval(order.interval)) {
+        const orderCurrency: 'INR' | 'USD' = order.currency === 'USD' ? 'USD' : 'INR'
         const { data: locked } = await admin
           .from('razorpay_orders')
           .update({
@@ -75,7 +76,7 @@ export async function POST(request: NextRequest) {
             gateway: 'razorpay',
             planTier: order.plan_tier,
             interval: order.interval,
-            currency: 'INR',
+            currency: orderCurrency,
             externalOrderId: orderId,
             externalPaymentId: paymentId,
           })
@@ -85,7 +86,7 @@ export async function POST(request: NextRequest) {
             gateway: 'razorpay',
             eventId,
             grossAmount: Number(order.amount_paise) / 100,
-            currency: 'INR',
+            currency: orderCurrency,
           })
         }
       }

@@ -193,7 +193,7 @@ export async function completeRazorpayOrder(
   const db = billingDb()
   const { data: order, error: orderError } = await db
     .from('razorpay_orders')
-    .select('order_id, user_id, plan_tier, interval, status')
+    .select('order_id, user_id, plan_tier, interval, currency, status')
     .eq('order_id', orderId)
     .maybeSingle()
 
@@ -230,7 +230,7 @@ export async function completeRazorpayOrder(
     gateway: 'razorpay',
     planTier: order.plan_tier as PaidTierId,
     interval: order.interval as BillingInterval,
-    currency: 'INR',
+    currency: order.currency === 'USD' ? 'USD' : 'INR',
     externalOrderId: orderId,
     externalPaymentId: paymentId,
   })

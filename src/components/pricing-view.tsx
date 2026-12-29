@@ -90,54 +90,43 @@ export function PricingView({ initialRegion }: PricingViewProps) {
 
     setLoadingPlan(planKey)
     try {
-      if (isIndia) {
-        const res = await fetch('/api/checkout/razorpay', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ planTier: planKey, interval }),
-        })
-        const data = await res.json()
-        if (!res.ok) {
-          throw new Error(data.error || 'Could not start Razorpay checkout.')
-        }
-
-        const loaded = await loadRazorpayScript()
-        if (!loaded || !window.Razorpay) {
-          throw new Error('Could not load Razorpay Checkout. Please check your connection.')
-        }
-
-        const rzp = new window.Razorpay({
-          key: data.keyId,
-          amount: data.amount,
-          currency: data.currency,
-          order_id: data.orderId,
-          name: 'CareDesk',
-          description: `${plansConfig.plans[planKey].name} (${interval})`,
-          prefill: {
-            name: user?.fullName || undefined,
-            email: user?.email || undefined,
-          },
-          theme: { color: '#0F766E' },
-          handler: () => {
-            router.push('/dashboard/settings?billing=processing')
-          },
-          modal: {
-            ondismiss: () => setLoadingPlan(null),
-          },
-        })
-        rzp.open()
-      } else {
-        const res = await fetch('/api/checkout/dodo', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ planTier: planKey, interval }),
-        })
-        const data = await res.json()
-        if (!res.ok || !data.checkout_url) {
-          throw new Error(data.error || 'Could not start Dodo Payments checkout.')
-        }
-        window.location.assign(data.checkout_url)
+      // Single unified gateway: Razorpay handles both INR (India) and USD (International)
+      // Currency is strictly determined server-side from IP geo-headers.
+      const res = await fetch('/api/checkout/razorpay', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ planTier: planKey, interval }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        throw new Error(data.error || 'Could not start checkout.')
       }
+
+      const loaded = await loadRazorpayScript()
+      if (!loaded || !window.Razorpay) {
+        throw new Error('Could not load Razorpay Checkout. Please check your connection.')
+      }
+
+      const rzp = new window.Razorpay({
+        key: data.keyId,
+        amount: data.amount,
+        currency: data.currency,
+        order_id: data.orderId,
+        name: 'CareDesk',
+        description: `${plansConfig.plans[planKey].name} (${interval})`,
+        prefill: {
+          name: user?.fullName || undefined,
+          email: user?.email || undefined,
+        },
+        theme: { color: '#0F766E' },
+        handler: () => {
+          router.push('/dashboard/settings?billing=processing')
+        },
+        modal: {
+          ondismiss: () => setLoadingPlan(null),
+        },
+      })
+      rzp.open()
     } catch (err) {
       setCheckoutError(err instanceof Error ? err.message : 'Checkout failed. Please try again.')
       setLoadingPlan(null)
@@ -202,7 +191,7 @@ export function PricingView({ initialRegion }: PricingViewProps) {
         <p className="mt-3 text-[12.5px] text-[#64748B]">
           {isIndia
             ? 'Showing India pricing (INR) · Processed securely via Razorpay (UPI, Autopay, Cards & Netbanking).'
-            : 'Showing international pricing (USD) · Processed securely for your region.'}
+            : 'Showing international pricing (USD) · Processed securely via Razorpay (International Cards).'}
         </p>
 
         {checkoutError && (
@@ -362,7 +351,7 @@ export function PricingView({ initialRegion }: PricingViewProps) {
           <ShieldCheck className="size-5 text-[#0F766E] shrink-0 mt-0.5" />
           <p>
             <strong className="text-[#0F172A]">7-day first-time refund guarantee</strong> (under 5 paid scans).
-            Cancel anytime from Account Settings. Domestic INR via Razorpay · International USD via Dodo Payments.
+            Cancel anytime from Account Settings. All INR &amp; USD payments processed securely via Razorpay.
           </p>
         </div>
         <div className="flex items-center gap-4 shrink-0 text-[13px] font-medium">
