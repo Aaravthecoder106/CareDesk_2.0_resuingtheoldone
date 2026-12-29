@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { Check, ArrowRight, ShieldCheck, Globe2, IndianRupee, Loader2 } from 'lucide-react'
+import { Check, ArrowRight, ShieldCheck, Loader2 } from 'lucide-react'
 import plansConfig from '@/config/plans.json'
 import { useUser } from '@/components/auth-context'
 
@@ -52,7 +52,7 @@ function loadRazorpayScript(): Promise<boolean> {
 export function PricingView({ initialRegion }: PricingViewProps) {
   const router = useRouter()
   const { user, isSignedIn } = useUser()
-  const [region, setRegion] = useState<RegionKey>(initialRegion)
+  const region: RegionKey = initialRegion
   const [interval, setInterval] = useState<IntervalKey>('monthly')
   const [loadingPlan, setLoadingPlan] = useState<PlanKey | null>(null)
   const [checkoutError, setCheckoutError] = useState('')
@@ -197,39 +197,12 @@ export function PricingView({ initialRegion }: PricingViewProps) {
               </span>
             </button>
           </div>
-
-          <div
-            role="group"
-            aria-label="Currency selector"
-            className="inline-flex items-center rounded-full bg-white border border-[#0F172A]/[0.08] p-1 shadow-[0_6px_20px_-10px_rgba(15,23,42,0.08)]"
-          >
-            <button
-              type="button"
-              onClick={() => setRegion('IN')}
-              className={`px-3.5 py-1.5 rounded-full text-[13px] font-semibold transition-colors inline-flex items-center gap-1 ${
-                isIndia ? 'bg-[#0F172A] text-white' : 'text-[#475569] hover:text-[#0F172A]'
-              }`}
-            >
-              <IndianRupee className="size-3.5" />
-              INR (India)
-            </button>
-            <button
-              type="button"
-              onClick={() => setRegion('GLOBAL_NRI')}
-              className={`px-3.5 py-1.5 rounded-full text-[13px] font-semibold transition-colors inline-flex items-center gap-1 ${
-                !isIndia ? 'bg-[#0F172A] text-white' : 'text-[#475569] hover:text-[#0F172A]'
-              }`}
-            >
-              <Globe2 className="size-3.5" />
-              USD (Global)
-            </button>
-          </div>
         </div>
 
         <p className="mt-3 text-[12.5px] text-[#64748B]">
           {isIndia
-            ? 'Domestic INR payments processed securely via Razorpay (UPI, Autopay, Cards & Netbanking).'
-            : 'International USD payments processed securely via Dodo Payments (Merchant of Record).'}
+            ? 'Showing India pricing (INR) · Processed securely via Razorpay (UPI, Autopay, Cards & Netbanking).'
+            : 'Showing international pricing (USD) · Processed securely for your region.'}
         </p>
 
         {checkoutError && (
