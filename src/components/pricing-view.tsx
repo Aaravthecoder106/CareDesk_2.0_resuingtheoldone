@@ -113,6 +113,7 @@ export function PricingView({ initialRegion }: PricingViewProps) {
         currency: data.currency,
         order_id: data.orderId,
         name: 'CareDesk',
+        image: 'https://www.caredesk.site/logo.png',
         description: `${plansConfig.plans[planKey].name} (${interval})`,
         prefill: {
           name: user?.fullName || undefined,
