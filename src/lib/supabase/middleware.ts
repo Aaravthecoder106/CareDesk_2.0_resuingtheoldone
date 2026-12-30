@@ -72,6 +72,7 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith('/contact') ||
     pathname.startsWith('/api/public') ||
     pathname.startsWith('/api/auth') ||
+    pathname === '/api/affiliate/claim' ||
     pathname.startsWith('/api/razorpay/webhook') ||
     pathname.startsWith('/api/webhooks/razorpay') ||
     pathname.startsWith('/api/webhooks/dodo')
