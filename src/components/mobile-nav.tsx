@@ -17,6 +17,7 @@ import {
   Menu,
   X,
   Mail,
+  CreditCard,
 } from 'lucide-react'
 import { useState, useEffect } from 'react'
 
@@ -39,6 +40,7 @@ export function MobileNav() {
         { href: '/dashboard/family', label: 'Patients', icon: Users },
         { href: '/dashboard/analytics', label: 'Medical Stats', icon: BarChart3 },
         { href: '/dashboard/messages', label: t('nav.messages'), icon: Mail },
+        { href: '/pricing', label: 'Pricing', icon: CreditCard },
         { href: '/dashboard/settings', label: t('nav.settings'), icon: Settings },
       ]
     : [
@@ -48,6 +50,7 @@ export function MobileNav() {
         { href: '/dashboard/chat', label: t('nav.chat'), icon: MessageSquare },
         { href: '/dashboard/analytics', label: 'Medical Stats', icon: BarChart3 },
         { href: '/dashboard/family', label: 'Caregiver', icon: Users },
+        { href: '/pricing', label: 'Pricing', icon: CreditCard },
         { href: '/dashboard/settings', label: t('nav.settings'), icon: Settings },
       ]
 

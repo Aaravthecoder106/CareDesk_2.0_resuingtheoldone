@@ -16,6 +16,7 @@ import {
   Users,
   Settings,
   Mail,
+  CreditCard,
 } from 'lucide-react'
 
 export function Sidebar() {
@@ -36,6 +37,7 @@ export function Sidebar() {
         { href: '/dashboard/family', label: 'Patients', icon: Users },
         { href: '/dashboard/analytics', label: 'Medical Stats', icon: BarChart3 },
         { href: '/dashboard/messages', label: t('nav.messages'), icon: Mail },
+        { href: '/pricing', label: 'Pricing', icon: CreditCard },
         { href: '/dashboard/settings', label: t('nav.settings'), icon: Settings },
       ]
     : [
@@ -45,6 +47,7 @@ export function Sidebar() {
         { href: '/dashboard/chat', label: t('nav.chat'), icon: MessageSquare },
         { href: '/dashboard/analytics', label: 'Medical Stats', icon: BarChart3 },
         { href: '/dashboard/family', label: 'Caregiver', icon: Users },
+        { href: '/pricing', label: 'Pricing', icon: CreditCard },
         { href: '/dashboard/settings', label: t('nav.settings'), icon: Settings },
       ]
 
