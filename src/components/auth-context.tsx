@@ -25,18 +25,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const supabase = createBrowserSupabaseClient()
 
+    function claimAffiliateOnce(activeUser: User | null) {
+      if (!activeUser || typeof window === 'undefined') return
+      const flag = `cd_ref_claimed:${activeUser.id}`
+      if (sessionStorage.getItem(flag)) return
+      sessionStorage.setItem(flag, '1')
+      fetch('/api/affiliate/claim', { method: 'POST' }).catch(() => {
+        sessionStorage.removeItem(flag)
+      })
+    }
+
     // Initial user fetch
     supabase.auth.getUser().then(({ data: { user } }) => {
       setUser(user)
       setLoading(false)
+      claimAffiliateOnce(user)
     })
 
     // Listen for auth state changes (sign-in, sign-out, token refresh)
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null)
+      const nextUser = session?.user ?? null
+      setUser(nextUser)
       setLoading(false)
+      claimAffiliateOnce(nextUser)
     })
 
     return () => {

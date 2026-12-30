@@ -38,10 +38,12 @@ function SignUpContent() {
 
     try {
       const supabase = createBrowserSupabaseClient()
+      const callbackUrl = `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(redirectUrl)}&role=${role}`
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
+          emailRedirectTo: callbackUrl,
           data: {
             first_name: firstName.trim(),
             last_name: lastName.trim(),
@@ -69,6 +71,7 @@ function SignUpContent() {
 
       // If Supabase has email confirmation disabled, a session is created immediately
       if (data.session) {
+        await fetch('/api/affiliate/claim', { method: 'POST' }).catch(() => {})
         router.push(redirectUrl)
         router.refresh()
         return
