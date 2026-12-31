@@ -79,6 +79,9 @@ export async function updateSession(request: NextRequest) {
 
   // If user is not signed in and attempting to access a protected route
   if (!user && !isPublicRoute) {
+    if (pathname.startsWith('/api/')) {
+      return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 })
+    }
     const url = request.nextUrl.clone()
     url.pathname = '/sign-in'
     url.searchParams.set('redirect', pathname)

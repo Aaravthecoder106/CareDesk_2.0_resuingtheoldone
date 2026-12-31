@@ -5,12 +5,13 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Logo } from '@/components/logo'
 import { createBrowserSupabaseClient } from '@/lib/supabase/client'
+import { sanitizeRedirectPath } from '@/lib/safe-redirect'
 import { Loader2, AlertCircle } from 'lucide-react'
 
 function SignInContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const redirectUrl = searchParams.get('redirect') || '/dashboard'
+  const redirectUrl = sanitizeRedirectPath(searchParams.get('redirect'))
   const errorParam = searchParams.get('error')
 
   const [email, setEmail] = useState('')

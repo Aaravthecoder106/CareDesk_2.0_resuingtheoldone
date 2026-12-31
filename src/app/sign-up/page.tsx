@@ -5,12 +5,13 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Logo } from '@/components/logo'
 import { createBrowserSupabaseClient } from '@/lib/supabase/client'
+import { sanitizeRedirectPath } from '@/lib/safe-redirect'
 import { Loader2, AlertCircle, CheckCircle2, Shield, HeartPulse, User } from 'lucide-react'
 
 function SignUpContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const redirectUrl = searchParams.get('redirect') || '/dashboard'
+  const redirectUrl = sanitizeRedirectPath(searchParams.get('redirect'))
   const roleParam = searchParams.get('role')
 
   const [role, setRole] = useState<'caregiver' | 'patient'>(

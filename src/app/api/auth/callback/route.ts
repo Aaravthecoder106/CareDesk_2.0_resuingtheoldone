@@ -2,19 +2,10 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { AFFILIATE_COOKIE_NAME, REF_SLUG_REGEX } from '@/lib/plans'
 import { assignReferrerIfUnset } from '@/lib/billing/webhooks'
+import { sanitizeRedirectPath } from '@/lib/safe-redirect'
 
 const ALLOWED_ROLES = new Set(['caregiver', 'patient'])
 const ALLOWED_HOSTS = new Set(['caredesk.site', 'www.caredesk.site'])
-
-/** Prevent open redirects by allowing only relative same-origin paths. */
-function sanitizeNextPath(raw: string | null): string {
-  if (!raw) return '/dashboard'
-  const trimmed = raw.trim()
-  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\') || /[\r\n]/.test(trimmed)) {
-    return '/dashboard'
-  }
-  return trimmed
-}
 
 function isAllowedHost(host: string): boolean {
   const clean = host.split(':')[0].toLowerCase()
@@ -24,7 +15,7 @@ function isAllowedHost(host: string): boolean {
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url)
   const code = searchParams.get('code')
-  const next = sanitizeNextPath(searchParams.get('next'))
+  const next = sanitizeRedirectPath(searchParams.get('next'))
   const roleParam = searchParams.get('role')
 
   if (code) {
