@@ -37,16 +37,18 @@ export async function GET(req: NextRequest) {
     const reportId = req.nextUrl.searchParams.get('reportId')
     if (!reportId) return apiError('Missing reportId', 400)
 
-    const admin = dbAdmin()
-    const { data: report } = await admin
+    const { data: report } = await (supabase as any)
       .from('reports')
       .select('id, patient_id, title, ai_summary, confirmation_status, ai_confidence, needs_review, confirmed_at')
       .eq('id', reportId)
+      .eq('patient_id', user.id)
       .maybeSingle()
 
-    if (!report || report.patient_id !== user.id) {
+    if (!report) {
       return apiError('Report not found', 404)
     }
+
+    const admin = dbAdmin()
 
     const { data: labs } = await admin
       .from('lab_results')
@@ -80,17 +82,19 @@ export async function POST(req: NextRequest) {
     }
 
     const { reportId, action, corrections } = parsed.data
-    const admin = dbAdmin()
-
-    const { data: report } = await admin
+    // Verify ownership via RLS-scoped authenticated client first (defense-in-depth)
+    const { data: report } = await (supabase as any)
       .from('reports')
       .select('id, patient_id, title, confirmation_status')
       .eq('id', reportId)
+      .eq('patient_id', user.id)
       .maybeSingle()
 
-    if (!report || report.patient_id !== user.id) {
+    if (!report) {
       return apiError('Report not found', 404)
     }
+
+    const admin = dbAdmin()
 
     const now = new Date().toISOString()
 

@@ -380,7 +380,7 @@ function FamilyContent() {
                       value={acceptCode}
                       onChange={(e) => setAcceptCode(e.target.value.toUpperCase())}
                       onKeyDown={(e) => e.key === 'Enter' && handleAcceptCode()}
-                      placeholder="e.g. CARE-782"
+                      placeholder="e.g. CARE-A7K29M4X"
                       className="w-full text-center tracking-[0.2em] font-mono font-bold text-[19px] sm:text-[21px] rounded-2xl bg-[#FAF8F4] border border-[#0F172A]/[0.15] focus:bg-white focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/15 px-4 py-3 text-[#0F172A] outline-none uppercase"
                     />
                   </div>

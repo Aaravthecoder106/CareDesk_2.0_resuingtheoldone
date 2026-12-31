@@ -33,11 +33,11 @@ export async function POST(req: NextRequest) {
 
     if (error) {
       if (error.code === '42P01') {
-        logger.warn({ route: '/api/feedback', error: error.message }, 'Feedback table not found — run migration 0003')
-        return apiError('Feedback table not found. Run the migration SQL in Supabase dashboard.', 502)
+        logger.warn({ route: '/api/feedback', error: error.message }, 'Feedback table missing')
+        return apiError('Feedback service temporarily unavailable.', 503)
       }
       logger.error({ route: '/api/feedback', userId, err: error.message }, 'Feedback insert failed')
-      return apiError(error.message, 502)
+      return apiError('Unable to save feedback right now.', 502)
     }
 
     const durationMs = Date.now() - start
@@ -83,13 +83,11 @@ export async function GET() {
 
     if (error) {
       if (error.code === '42P01') {
-        return NextResponse.json({
-          error: 'Feedback table not found. Run the migration SQL in Supabase dashboard.',
-          data: [],
-        })
+        logger.warn({ route: '/api/feedback:GET', error: error.message }, 'Feedback table missing')
+        return NextResponse.json({ error: 'Feedback service temporarily unavailable.', data: [] }, { status: 503 })
       }
       logger.error({ route: '/api/feedback:GET', err: error.message }, 'Failed to fetch feedback')
-      return apiError(error.message, 502)
+      return apiError('Unable to load feedback right now.', 502)
     }
 
     logger.debug({ route: '/api/feedback:GET', count: data?.length ?? 0 }, 'Feedback listed')

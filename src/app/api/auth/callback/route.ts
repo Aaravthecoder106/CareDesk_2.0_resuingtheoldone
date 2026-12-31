@@ -9,7 +9,9 @@ const ALLOWED_HOSTS = new Set(['caredesk.site', 'www.caredesk.site'])
 
 function isAllowedHost(host: string): boolean {
   const clean = host.split(':')[0].toLowerCase()
-  return ALLOWED_HOSTS.has(clean) || clean.endsWith('.vercel.app')
+  if (ALLOWED_HOSTS.has(clean)) return true
+  const vercelUrl = process.env.VERCEL_URL?.split(':')[0].toLowerCase()
+  return Boolean(vercelUrl && clean === vercelUrl)
 }
 
 export async function GET(request: NextRequest) {

@@ -7,6 +7,8 @@ import { logger } from '@/lib/logger'
 import crypto from 'crypto'
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024 // 20 MB
+const MAX_REQUEST_BYTES = 22 * 1024 * 1024 // 22 MB incl. multipart overhead
+const MAX_CHUNK_BYTES = 6 * 1024 * 1024 // 6 MB per chunk incl. overhead
 const GUEST_ID = '__guest__'
 const SAFE_UPLOAD_ID = /^[a-zA-Z0-9_-]{8,80}$/
 
@@ -14,8 +16,7 @@ const SAFE_UPLOAD_ID = /^[a-zA-Z0-9_-]{8,80}$/
  * Chunked guest uploads: hosts like Vercel cap request bodies at ~4.5 MB, so
  * the client (landing page) sends files above ~3 MB as sequential slices with
  * X-File-Index / X-File-Total / X-Upload-Id headers; they are assembled from
- * durable storage on the final chunk. The old in-memory map is not reliable in
- * serverless deployments because requests can land on different instances.
+ * durable storage on the final chunk and cleaned up immediately afterward.
  */
 
 async function readAssembledChunkedUpload(admin: ReturnType<typeof createAdminSupabaseClient>, uploadId: string, totalChunks: number): Promise<Buffer | null> {
@@ -29,13 +30,23 @@ async function readAssembledChunkedUpload(admin: ReturnType<typeof createAdminSu
 
   if (chunkFiles.length !== totalChunks) return null
 
+  const chunkPaths = chunkFiles.map((obj) => `${prefix}${obj.name}`)
   const chunks: Buffer[] = []
-  for (const obj of chunkFiles) {
-    const path = `${prefix}${obj.name}`
+  let totalBytes = 0
+  for (const path of chunkPaths) {
     const { data: file, error: downloadError } = await admin.storage.from('reports').download(path)
     if (downloadError || !file) return null
-    chunks.push(Buffer.from(await file.arrayBuffer()))
+    const buf = Buffer.from(await file.arrayBuffer())
+    totalBytes += buf.length
+    if (totalBytes > MAX_FILE_SIZE) {
+      await admin.storage.from('reports').remove(chunkPaths).catch(() => {})
+      return null
+    }
+    chunks.push(buf)
   }
+
+  // Clean up temporary chunk files after successful reassembly
+  await admin.storage.from('reports').remove(chunkPaths).catch(() => {})
 
   return Buffer.concat(chunks)
 }
@@ -79,6 +90,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Send a file as multipart/form-data' }, { status: 400 })
     }
 
+    // Guard body size before buffering multipart data into memory
+    const contentLength = Number(req.headers.get('content-length') || '0')
+    const headerChunkTotal = Number(req.headers.get('x-file-total') ?? '1')
+    const maxAllowedBytes = headerChunkTotal > 1 ? MAX_CHUNK_BYTES : MAX_REQUEST_BYTES
+    if (Number.isFinite(contentLength) && contentLength > maxAllowedBytes) {
+      return NextResponse.json({ error: 'Upload payload too large.' }, { status: 413 })
+    }
+
     // A Request body can only be consumed once — read the FormData exactly
     // once here and reuse it for both chunk assembly and the normal flow.
     // Reading it a second time threw "Body is unusable: Body has already
@@ -108,8 +127,8 @@ export async function POST(req: NextRequest) {
       const chunk = formData.get('file') as File | null
       if (!chunk) return NextResponse.json({ error: 'No chunk provided' }, { status: 400 })
 
-      if (chunkIndex === 0 && chunk.size > MAX_FILE_SIZE) {
-        return NextResponse.json({ error: 'File too large. Maximum is 20 MB.' }, { status: 400 })
+      if (chunk.size > MAX_CHUNK_BYTES) {
+        return NextResponse.json({ error: 'Chunk too large.' }, { status: 413 })
       }
 
       // Persist the slice to durable storage. Serverless instances are not

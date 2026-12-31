@@ -1,7 +1,26 @@
 import 'server-only'
+import crypto from 'crypto'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminSupabaseClient } from '@/lib/supabase/admin'
 import type { Tables } from '@/lib/supabase/types'
+
+const INVITE_TTL_MS = 48 * 60 * 60 * 1000 // 48 hours
+const CARE_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789' // unambiguous Crockford-style (no 0/O/1/I)
+const SAFE_INVITE_TOKEN_RE = /^[A-Z0-9_-]{4,128}$/i
+
+function generateCareCode(length = 8): string {
+  let code = ''
+  for (let i = 0; i < length; i++) {
+    code += CARE_CODE_ALPHABET[crypto.randomInt(0, CARE_CODE_ALPHABET.length)]
+  }
+  return `CARE-${code}`
+}
+
+function isInviteExpired(createdAt: string | null | undefined): boolean {
+  if (!createdAt) return true
+  const ts = Date.parse(createdAt)
+  return Number.isNaN(ts) || Date.now() - ts > INVITE_TTL_MS
+}
 
 export type FamilyMemberWithDetails = Tables<'family_members'> & {
   display_name?: string
@@ -73,12 +92,12 @@ export async function getPendingInvites(): Promise<Tables<'family_invites'>[]> {
     .order('created_at', { ascending: false })
 
   if (error) throw new Error(`getPendingInvites: ${error.message}`)
-  return data || []
+  return (data || []).filter((inv) => !isInviteExpired(inv.created_at))
 }
 
 /**
- * Generate a clean game-style Care Code (e.g. CARE-7492).
- * Fast, human-friendly for caregivers and patients.
+ * Generate a cryptographically random Care Code (e.g. CARE-A7K29M4X).
+ * 32^8 (~1.1T) combinations using unambiguous characters, expiring in 48h.
  */
 export async function createFamilyInvite(
   email?: string,
@@ -102,10 +121,7 @@ export async function createFamilyInvite(
       }
     }
 
-    // Generate game-style room code (e.g. CARE-4891)
-    const randomDigits = Math.floor(1000 + Math.random() * 9000)
-    let token = `CARE-${randomDigits}`
-
+    let token = generateCareCode(8)
     const inviteEmail = (email && email.trim()) || `${token.toLowerCase()}@carecode.internal`
 
     const { error } = await supabase
@@ -119,8 +135,8 @@ export async function createFamilyInvite(
       })
 
     if (error) {
-      // Retry with 6-digit code in case of collision
-      token = `CARE-${Math.floor(100000 + Math.random() * 900000)}`
+      // Retry once with a 10-char CSPRNG code in case of collision
+      token = generateCareCode(10)
       const { error: retryErr } = await supabase
         .from('family_invites')
         .insert({
@@ -141,7 +157,7 @@ export async function createFamilyInvite(
 
 /**
  * Accept invite by Care Code or token.
- * Automatically links both users as 'accepted' for game-like instant connection.
+ * Rejects wildcard characters, enforces 48h expiry, and links paired users.
  */
 export async function acceptFamilyInvite(
   rawToken: string
@@ -151,24 +167,28 @@ export async function acceptFamilyInvite(
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return { ok: false, error: 'Not authenticated' }
 
-    let token = rawToken.trim()
-    // Support without hyphen: CARE8492 -> CARE-8492
-    if (/^CARE\d+$/i.test(token)) {
-      token = token.replace(/^(CARE)(\d+)$/i, '$1-$2')
+    const cleaned = rawToken.trim().toUpperCase()
+    if (!SAFE_INVITE_TOKEN_RE.test(cleaned)) {
+      return { ok: false, error: 'Invalid Care Code format.' }
     }
+
+    // Support without hyphen: CAREA7K29M4X -> CARE-A7K29M4X
+    const token = /^CARE[A-Z0-9]+$/.test(cleaned)
+      ? cleaned.replace(/^(CARE)([A-Z0-9]+)$/, '$1-$2')
+      : cleaned
 
     const admin = createAdminSupabaseClient()
 
-    // 1. Look up invite by Care Code or token (case-insensitive)
+    // 1. Exact equality lookup (avoids LIKE wildcard injection on `%` or `_`)
     const { data: invite, error: inviteErr } = await admin
       .from('family_invites')
       .select('*')
-      .ilike('token', token)
+      .eq('token', token)
       .eq('status', 'pending')
       .maybeSingle()
 
     if (inviteErr || !invite) {
-      // Try calling RPC as fallback for legacy tokens
+      // Try calling RPC as fallback for legacy exact tokens
       const { data: rpcData, error: rpcError } = await supabase.rpc('accept_family_invite', { _token: rawToken.trim() })
       if (!rpcError && rpcData) {
         const ownerId = (rpcData as Record<string, unknown>)?.owner_id as string
@@ -182,6 +202,14 @@ export async function acceptFamilyInvite(
         return { ok: true, status: 'accepted' }
       }
       return { ok: false, error: 'Invalid or expired Care Code. Please check the code and try again.' }
+    }
+
+    if (isInviteExpired(invite.created_at)) {
+      await admin
+        .from('family_invites')
+        .update({ status: 'expired' })
+        .eq('id', invite.id)
+      return { ok: false, error: 'This Care Code has expired (48-hour limit). Please ask for a new code.' }
     }
 
     if (invite.owner_id === user.id) {
@@ -265,13 +293,17 @@ export async function confirmFamilyMember(
   memberId: string
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
-    const admin = createAdminSupabaseClient()
-    const { error } = await admin
-      .from('family_members')
-      .update({ status: 'accepted' })
-      .eq('id', memberId)
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return { ok: false, error: 'Not authenticated' }
 
-    if (error) return { ok: false, error: error.message }
+    const { data, error } = await supabase.rpc('confirm_family_member', {
+      _member_id: memberId,
+    })
+
+    if (error || !data) {
+      return { ok: false, error: 'No pending invite found for your account.' }
+    }
     return { ok: true }
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : 'Confirm failed' }
