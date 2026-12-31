@@ -24,6 +24,11 @@ function dbAdmin(): any {
   return createAdminSupabaseClient()
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function dbUntyped(client: unknown): any {
+  return client
+}
+
 /**
  * GET /api/reports/confirm?reportId=<uuid>
  * Fetch extracted lab readings and confirmation status for human review.
@@ -37,7 +42,7 @@ export async function GET(req: NextRequest) {
     const reportId = req.nextUrl.searchParams.get('reportId')
     if (!reportId) return apiError('Missing reportId', 400)
 
-    const { data: report } = await (supabase as any)
+    const { data: report } = await dbUntyped(supabase)
       .from('reports')
       .select('id, patient_id, title, ai_summary, confirmation_status, ai_confidence, needs_review, confirmed_at')
       .eq('id', reportId)
@@ -83,7 +88,7 @@ export async function POST(req: NextRequest) {
 
     const { reportId, action, corrections } = parsed.data
     // Verify ownership via RLS-scoped authenticated client first (defense-in-depth)
-    const { data: report } = await (supabase as any)
+    const { data: report } = await dbUntyped(supabase)
       .from('reports')
       .select('id, patient_id, title, confirmation_status')
       .eq('id', reportId)
