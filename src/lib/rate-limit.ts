@@ -32,6 +32,7 @@ export interface Limiter {
 }
 
 const CLEANUP_INTERVAL_MS = 60_000
+const MAX_STORE_KEYS = 10_000
 
 export function rateLimit(opts: RateLimitOpts = {}): Limiter {
   const windowMs = opts.windowMs ?? 60_000
@@ -61,6 +62,12 @@ export function rateLimit(opts: RateLimitOpts = {}): Limiter {
         const oldest = entry.timestamps[0]
         const retryAfterMs = Math.max(1000, windowMs - (now - oldest))
         return { ok: false, limit: max, remaining: 0, retryAfterMs }
+      }
+
+      // Cap map size so randomized-IP floods cannot exhaust serverless heap memory
+      if (!store.has(key) && store.size >= MAX_STORE_KEYS) {
+        const oldestKey = store.keys().next().value
+        if (oldestKey !== undefined) store.delete(oldestKey)
       }
 
       entry.timestamps.push(now)

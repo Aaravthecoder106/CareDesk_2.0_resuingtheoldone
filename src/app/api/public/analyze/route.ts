@@ -9,8 +9,35 @@ import crypto from 'crypto'
 const MAX_FILE_SIZE = 20 * 1024 * 1024 // 20 MB
 const MAX_REQUEST_BYTES = 22 * 1024 * 1024 // 22 MB incl. multipart overhead
 const MAX_CHUNK_BYTES = 6 * 1024 * 1024 // 6 MB per chunk incl. overhead
+const STALE_UPLOAD_TTL_MS = 2 * 60 * 60 * 1000 // 2 hours
 const GUEST_ID = '__guest__'
 const SAFE_UPLOAD_ID = /^[a-zA-Z0-9_-]{8,80}$/
+
+/**
+ * Best-effort sweep removing abandoned partial chunk uploads older than 2 hours
+ * so interrupted guest uploads never accumulate indefinitely in storage.
+ */
+async function cleanupStaleGuestUploads(admin: ReturnType<typeof createAdminSupabaseClient>) {
+  const root = `${GUEST_ID}/_uploads`
+  const { data: folders, error } = await admin.storage.from('reports').list(root, { limit: 25 })
+  if (error || !folders || folders.length === 0) return
+
+  const cutoff = Date.now() - STALE_UPLOAD_TTL_MS
+  for (const folder of folders) {
+    if (!folder.name || !SAFE_UPLOAD_ID.test(folder.name)) continue
+    const prefix = `${root}/${folder.name}`
+    const { data: files } = await admin.storage.from('reports').list(prefix, { limit: 20 })
+    if (!files || files.length === 0) continue
+
+    const isStale = files.every((f) => {
+      const ts = Date.parse(f.updated_at || f.created_at || '')
+      return !Number.isNaN(ts) && ts < cutoff
+    })
+    if (isStale) {
+      await admin.storage.from('reports').remove(files.map((f) => `${prefix}/${f.name}`)).catch(() => {})
+    }
+  }
+}
 
 /**
  * Chunked guest uploads: hosts like Vercel cap request bodies at ~4.5 MB, so
@@ -145,8 +172,11 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Chunked upload incomplete — please retry' }, { status: 400 })
       }
 
-      // More chunks coming — acknowledge and wait for the next one.
+      // More chunks coming — acknowledge and opportunistically purge stale partials.
       if (chunkIndex < chunkTotal - 1) {
+        if (chunkIndex === 0) {
+          void cleanupStaleGuestUploads(admin).catch(() => {})
+        }
         return NextResponse.json({ ok: true, received: chunkIndex + 1, of: chunkTotal })
       }
 
