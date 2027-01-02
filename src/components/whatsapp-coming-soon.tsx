@@ -118,50 +118,51 @@ export function WhatsAppComingSoon() {
         className="cd-modal m-auto w-[calc(100%-2rem)] max-w-xl max-h-[88dvh] overflow-y-auto rounded-3xl border border-[#0F172A]/10 bg-[#FAF8F4] p-0 text-[#0F172A] shadow-[0_32px_80px_-20px_rgba(15,23,42,0.28)]"
         {...({ closedby: 'any' } as Record<string, string>)}
       >
-        <div className="relative p-6 sm:p-8">
+        <div className="relative p-5 sm:p-6">
           <button
             type="button"
+            autoFocus
             onClick={closeModal}
             aria-label="Close WhatsApp details"
-            className="absolute top-5 right-5 rounded-full p-2 text-[#64748B] hover:bg-[#0F172A]/5 hover:text-[#0F172A] transition-colors cursor-pointer"
+            className="absolute top-4 right-4 rounded-full p-2 text-[#64748B] hover:bg-[#0F172A]/5 hover:text-[#0F172A] transition-colors cursor-pointer"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
 
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 border border-amber-200 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.08em] text-amber-900">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 border border-amber-200 px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.08em] text-amber-900">
             <Clock className="h-3.5 w-3.5" aria-hidden="true" />
             Coming Soon · WhatsApp Cloud API
           </div>
 
           <h1
             id={titleId}
-            className="mt-3 pr-8 font-serif text-[32px] sm:text-[36px] leading-[1.08] tracking-[-0.02em] text-[#0F172A]"
+            className="mt-2.5 pr-8 font-serif text-[28px] sm:text-[32px] leading-[1.08] tracking-[-0.02em] text-[#0F172A]"
           >
             Care for parents — right inside{' '}
             <span className="italic text-[#0F766E]">WhatsApp.</span>
           </h1>
 
-          <p id={descId} className="mt-2.5 text-[14.5px] leading-relaxed text-[#475569]">
+          <p id={descId} className="mt-2 text-[13.5px] leading-relaxed text-[#475569]">
             Most parents never open a separate health app after week one. With CareDesk on WhatsApp,
             they can share updates in seconds from the chat app they already use every day.
           </p>
 
-          <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {FEATURES.map(({ icon: Icon, title, desc }) => (
               <div
                 key={title}
-                className="rounded-2xl border border-[#0F172A]/[0.08] bg-white p-4 shadow-[0_4px_16px_-10px_rgba(15,23,42,0.08)]"
+                className="rounded-2xl border border-[#0F172A]/[0.08] bg-white p-3.5 shadow-[0_4px_16px_-10px_rgba(15,23,42,0.08)]"
               >
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F766E]/10 text-[#0F766E]">
-                  <Icon className="h-4.5 w-4.5" aria-hidden="true" />
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0F766E]/10 text-[#0F766E]">
+                  <Icon className="h-4 w-4" aria-hidden="true" />
                 </div>
-                <h2 className="mt-3 text-[13.5px] font-semibold text-[#0F172A]">{title}</h2>
-                <p className="mt-1 text-[12.5px] leading-relaxed text-[#475569]">{desc}</p>
+                <h2 className="mt-2.5 text-[13px] font-semibold text-[#0F172A]">{title}</h2>
+                <p className="mt-1 text-[12px] leading-snug text-[#475569]">{desc}</p>
               </div>
             ))}
           </div>
 
-          <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-[#0F766E]/15 bg-[#0F766E]/[0.05] px-4 py-3 text-[12.5px] leading-relaxed text-[#334155]">
+          <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-[#0F766E]/15 bg-[#0F766E]/[0.05] px-3.5 py-2.5 text-[12px] leading-relaxed text-[#334155]">
             <ShieldCheck className="h-4 w-4 shrink-0 text-[#0F766E] mt-0.5" aria-hidden="true" />
             <span>
               <strong>Status:</strong> Completing official Meta Business Verification so WhatsApp
@@ -171,12 +172,11 @@ export function WhatsAppComingSoon() {
             </span>
           </div>
 
-          <div className="mt-6 flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2.5">
+          <div className="mt-4 flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2">
             <form method="dialog">
               <button
                 type="submit"
-                autoFocus
-                className="w-full sm:w-auto rounded-full border border-[#0F172A]/15 bg-white px-5 py-2.5 text-[13.5px] font-semibold text-[#0F172A] hover:bg-[#F4F0E8] transition-colors cursor-pointer"
+                className="w-full sm:w-auto rounded-full border border-[#0F172A]/15 bg-white px-5 py-2 text-[13px] font-semibold text-[#0F172A] hover:bg-[#F4F0E8] transition-colors cursor-pointer"
               >
                 Got it
               </button>
@@ -186,7 +186,7 @@ export function WhatsAppComingSoon() {
               <Link
                 href="/sign-up"
                 onClick={closeModal}
-                className="inline-flex w-full sm:w-auto items-center justify-center rounded-full bg-[#0F172A] px-5 py-2.5 text-[13.5px] font-semibold text-[#FAF8F4] hover:bg-[#1E293B] transition-colors"
+                className="inline-flex w-full sm:w-auto items-center justify-center rounded-full bg-[#0F172A] px-5 py-2 text-[13px] font-semibold text-[#FAF8F4] hover:bg-[#1E293B] transition-colors"
               >
                 Use Web App Now
               </Link>
