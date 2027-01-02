@@ -6,8 +6,8 @@ import { applyRateLimit } from '@/lib/api-helpers'
 import { logger } from '@/lib/logger'
 import crypto from 'crypto'
 
-const MAX_FILE_SIZE = 20 * 1024 * 1024 // 20 MB
-const MAX_REQUEST_BYTES = 22 * 1024 * 1024 // 22 MB incl. multipart overhead
+const MAX_FILE_SIZE = 25 * 1024 * 1024 // 25 MB guest preview limit
+const MAX_REQUEST_BYTES = 27 * 1024 * 1024 // 27 MB incl. multipart overhead
 const MAX_CHUNK_BYTES = 6 * 1024 * 1024 // 6 MB per chunk incl. overhead
 const STALE_UPLOAD_TTL_MS = 2 * 60 * 60 * 1000 // 2 hours
 const GUEST_ID = '__guest__'
@@ -213,7 +213,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (file.size > MAX_FILE_SIZE) {
-      return NextResponse.json({ error: `File too large. Maximum is 20 MB.` }, { status: 400 })
+      return NextResponse.json({ error: `File too large. Maximum is 25 MB.` }, { status: 400 })
     }
 
     // Validate file type

@@ -48,15 +48,20 @@ export function useResolvedDark(theme: OrbTheme, hostRef: RefObject<Element | nu
     const onMq = () => resolve();
     mq?.addEventListener('change', onMq);
 
-    // live app-level toggles: watch class/data-theme flips on ancestors
+    // live app-level toggles: watch root/body only (avoid subtree-wide observer churn)
     let mo: MutationObserver | null = null;
-    if (typeof MutationObserver !== 'undefined' && hostRef.current) {
+    if (typeof MutationObserver !== 'undefined') {
       mo = new MutationObserver(resolve);
       mo.observe(document.documentElement, {
         attributes: true,
         attributeFilter: ['class', 'data-theme'],
-        subtree: true
       });
+      if (document.body) {
+        mo.observe(document.body, {
+          attributes: true,
+          attributeFilter: ['class', 'data-theme'],
+        });
+      }
     }
 
     return () => {

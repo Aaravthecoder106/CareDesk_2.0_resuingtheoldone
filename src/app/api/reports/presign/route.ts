@@ -7,7 +7,7 @@ import { uploadLimiter } from '@/lib/rate-limit'
 import { applyRateLimit, apiError } from '@/lib/api-helpers'
 import { logger } from '@/lib/logger'
 
-const MAX_FILE_SIZE = 20 * 1024 * 1024 // 20 MB
+const MAX_FILE_SIZE = 50 * 1024 * 1024 // 50 MB (Supabase Free bucket max)
 const ALLOWED_EXTENSIONS = new Set(['pdf', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'heic'])
 
 const presignSchema = z.object({
@@ -16,7 +16,7 @@ const presignSchema = z.object({
     .number()
     .finite()
     .positive()
-    .max(MAX_FILE_SIZE, 'File too large. Maximum is 20 MB.')
+    .max(MAX_FILE_SIZE, 'File too large. Maximum is 50 MB.')
     .optional(),
 })
 

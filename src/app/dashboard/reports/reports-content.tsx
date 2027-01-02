@@ -39,6 +39,7 @@ const STATUS_STYLES: Record<string, string> = {
 }
 
 const PRESIGN_THRESHOLD = 3 * 1024 * 1024 // 3 MB
+const MAX_UPLOAD_SIZE = 50 * 1024 * 1024 // 50 MB (matches Supabase Free bucket limit)
 
 function ReportsContent() {
   const { t } = useLanguage()
@@ -156,6 +157,12 @@ function ReportsContent() {
   async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
+
+    if (file.size > MAX_UPLOAD_SIZE) {
+      setError(`File too large: ${(file.size / 1024 / 1024).toFixed(1)} MB. Maximum is 50 MB.`)
+      if (fileInputRef.current) fileInputRef.current.value = ''
+      return
+    }
 
     setUploading(true)
     setError('')
@@ -355,7 +362,7 @@ function ReportsContent() {
         <div className="flex items-center gap-2">
           <ShieldCheck className="size-4 text-[#0F766E] shrink-0" />
           <span>
-            <strong className="text-[#0F172A]">Private &amp; verified:</strong> Encrypted storage · Max 10 MB · Only paired family sees records · Alerts fire only after you confirm extracted values.
+            <strong className="text-[#0F172A]">Private &amp; verified:</strong> Encrypted storage · Max 50 MB · Only paired family sees records · Alerts fire only after you confirm extracted values.
           </span>
         </div>
         <Link href="/dashboard/settings" className="text-[#0F766E] font-medium hover:underline shrink-0">
@@ -471,7 +478,7 @@ function ReportsContent() {
         </div>
       ) : reports.length === 0 ? (
         <div className="glass-panel organic-radius flex flex-col items-center justify-center py-16 border border-white">
-          <AiOrb mode="report" size={64} showLabel={false} className="mb-3" />
+          <AiOrb mode="report" size={64} showLabel={false} theme="light" className="mb-3" />
           <h3 className="mt-2 text-[16px] font-bold text-deep-navy">
             {activePatient ? `No reports uploaded for ${activePatient.display_name} yet` : t('reports.empty.title')}
           </h3>

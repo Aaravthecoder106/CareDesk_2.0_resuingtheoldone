@@ -330,7 +330,7 @@ function ChatContent() {
             </div>
           ) : messages.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-10 sm:py-14 text-center max-w-lg mx-auto">
-              <AiOrb size={64} mode="chat" showLabel={false} className="mb-4" />
+              <AiOrb size={64} mode="chat" showLabel={false} theme="light" className="mb-4" />
               <h3 className="text-[17px] font-bold text-deep-navy">
                 {activePatient ? `Ask anything about ${activePatient.display_name}'s health` : t('chat.empty.title')}
               </h3>

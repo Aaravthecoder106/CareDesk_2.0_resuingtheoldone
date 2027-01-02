@@ -8,7 +8,7 @@ import { logger } from '@/lib/logger'
 import { logAudit, requestIp } from '@/lib/data/audit'
 import { checkAndIncrementQuota } from '@/lib/data/subscriptions'
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024 // 10 MB cost & quality shield
+const MAX_FILE_SIZE = 50 * 1024 * 1024 // 50 MB (Supabase Free bucket max; >3 MB uses direct presigned upload)
 
 const ALLOWED_MIME_TYPES = new Set([
   'application/pdf',
@@ -30,19 +30,6 @@ export async function POST(req: NextRequest) {
     step = 'rate-limit'
     const rateLimited = applyRateLimit(req, uploadLimiter, userId)
     if (rateLimited) return rateLimited
-
-    step = 'quota-check'
-    const quota = await checkAndIncrementQuota(userId, 'scan')
-    if (!quota.allowed) {
-      return NextResponse.json(
-        {
-          error: `You have reached your ${quota.limit} lab report scan limit on the ${quota.tier} plan. Upgrade to continue.`,
-          code: 'QUOTA_EXCEEDED',
-          upgradeUrl: '/pricing',
-        },
-        { status: 402 }
-      )
-    }
 
     const contentType = req.headers.get('content-type') || ''
 
@@ -77,7 +64,20 @@ export async function POST(req: NextRequest) {
       }
 
       if (fileSize && fileSize > MAX_FILE_SIZE) {
-        return apiError(`File too large: ${(fileSize / 1024 / 1024).toFixed(1)} MB. Maximum is 10 MB.`, 400)
+        return apiError(`File too large: ${(fileSize / 1024 / 1024).toFixed(1)} MB. Maximum is 50 MB.`, 400)
+      }
+
+      step = 'quota-check'
+      const quota = await checkAndIncrementQuota(userId, 'scan')
+      if (!quota.allowed) {
+        return NextResponse.json(
+          {
+            error: `You have reached your ${quota.limit} lab report scan limit on the ${quota.tier} plan. Upgrade to continue.`,
+            code: 'QUOTA_EXCEEDED',
+            upgradeUrl: '/pricing',
+          },
+          { status: 402 }
+        )
       }
 
       step = 'db-insert'
@@ -138,7 +138,7 @@ export async function POST(req: NextRequest) {
     logger.info({ route: '/api/reports/upload', userId, step, fileName: file.name, fileType: file.type, fileSizeMB: (file.size / 1024 / 1024).toFixed(1) }, 'File received via FormData')
 
     if (file.size > MAX_FILE_SIZE) {
-      return apiError(`File too large: ${(file.size / 1024 / 1024).toFixed(1)} MB. Maximum is 10 MB.`, 400)
+      return apiError(`File too large: ${(file.size / 1024 / 1024).toFixed(1)} MB. Maximum is 50 MB.`, 400)
     }
 
     step = 'storage-upload'
@@ -148,6 +148,19 @@ export async function POST(req: NextRequest) {
 
     if (!ALLOWED_MIME_TYPES.has(fileMimeType)) {
       return apiError('Unsupported file type. Upload a PDF or an image (PNG, JPEG, WebP).', 400)
+    }
+
+    step = 'quota-check'
+    const quota = await checkAndIncrementQuota(userId, 'scan')
+    if (!quota.allowed) {
+      return NextResponse.json(
+        {
+          error: `You have reached your ${quota.limit} lab report scan limit on the ${quota.tier} plan. Upgrade to continue.`,
+          code: 'QUOTA_EXCEEDED',
+          upgradeUrl: '/pricing',
+        },
+        { status: 402 }
+      )
     }
 
     const { error: uploadError } = await supabase.storage

@@ -112,7 +112,15 @@ export function ThinkingOrb({
       ref={ref}
       role="img"
       aria-label={ariaLabel ?? LABELS[state]}
-      style={{ width: size, height: size, display: 'block', ...style }}
+      style={{
+        width: size,
+        height: size,
+        display: 'block',
+        willChange: 'transform',
+        transform: 'translateZ(0)',
+        contain: 'layout style paint',
+        ...style,
+      }}
       {...rest}
     />
   );

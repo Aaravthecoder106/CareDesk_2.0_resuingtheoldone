@@ -97,57 +97,115 @@ export function makeProj(yaw: number, tilt: number, cx: number, cy: number, scal
   };
 }
 
-/**
- * Painter: z-sort far→near, matte grayscale dots. On dark substrates the
- * ink value is mirrored (1 - white) so near dots read bright — the same
- * depth language on an inverted substrate.
- */
-export function paint(ctx: CanvasRenderingContext2D, dots: Dot[], dark: boolean, rMin = 0.3): void {
-  for (const d of dots) {
-    const alpha = d.a ?? 1;
-    const w = Math.min(1, Math.max(0, d.white));
-    const g = Math.round((dark ? 1 - w : w) * 255);
-    ctx.fillStyle = `rgba(${g},${g},${g},${alpha})`;
-    ctx.beginPath();
-    ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-    ctx.fill();
+const TAU = Math.PI * 2;
+const EMPTY_LINES: Line[] = [];
+const rgbaCache = new Map<number, string>();
+
+function cachedRgba(g: number, alphaQ: number): string {
+  // Pack 0..255 gray (8 bits) + 0..20 alpha step (5 bits) into a single integer key
+  const key = (g << 5) | alphaQ;
+  let style = rgbaCache.get(key);
+  if (style === undefined) {
+    style = `rgba(${g},${g},${g},${(alphaQ / 20).toFixed(2)})`;
+    rgbaCache.set(key, style);
   }
+  return style;
 }
 
-/** Stroke pass for edge-based modes. Runs before `paint` so nodes sit on top. */
+/**
+ * High-throughput painter: z-sorted far→near dots batched by quantized
+ * (gray, alpha) runs so 400+ dots flush in ~15–25 fill() calls instead of
+ * 400+ separate canvas path flushes and string allocations per frame.
+ */
+export function paint(ctx: CanvasRenderingContext2D, dots: Dot[], dark: boolean): void {
+  const n = dots.length;
+  if (n === 0) return;
+
+  let activeKey = -1;
+  let pathOpen = false;
+
+  for (let i = 0; i < n; i++) {
+    const d = dots[i];
+    const alpha = d.a ?? 1;
+    const alphaQ = Math.min(20, Math.max(0, Math.round(alpha * 20)));
+    if (alphaQ === 0) continue;
+
+    const w = d.white < 0 ? 0 : d.white > 1 ? 1 : d.white;
+    const gRaw = (dark ? 1 - w : w) * 255;
+    // Quantize to step 4 (64 smooth shades) to maximize path batching
+    const g = Math.min(255, (Math.round(gRaw / 4) * 4));
+    const key = (g << 5) | alphaQ;
+
+    if (key !== activeKey) {
+      if (pathOpen) ctx.fill();
+      ctx.fillStyle = cachedRgba(g, alphaQ);
+      ctx.beginPath();
+      activeKey = key;
+      pathOpen = true;
+    }
+
+    ctx.moveTo(d.x + d.r, d.y);
+    ctx.arc(d.x, d.y, d.r, 0, TAU);
+  }
+
+  if (pathOpen) ctx.fill();
+}
+
+/** Batched stroke pass for edge-based modes. Runs before `paint` so nodes sit on top. */
 export function paintLines(ctx: CanvasRenderingContext2D, lines: Line[], dark: boolean): void {
-  for (const l of lines) {
+  const n = lines.length;
+  if (n === 0) return;
+
+  let activeKey = -1;
+  let activeW = -1;
+  let pathOpen = false;
+
+  for (let i = 0; i < n; i++) {
+    const l = lines[i];
     const alpha = l.a ?? 1;
-    const w = Math.min(1, Math.max(0, l.white));
-    const g = Math.round((dark ? 1 - w : w) * 255);
-    ctx.strokeStyle = `rgba(${g},${g},${g},${alpha})`;
-    ctx.lineWidth = l.w;
-    ctx.beginPath();
+    const alphaQ = Math.min(20, Math.max(0, Math.round(alpha * 20)));
+    if (alphaQ === 0) continue;
+
+    const w = l.white < 0 ? 0 : l.white > 1 ? 1 : l.white;
+    const gRaw = (dark ? 1 - w : w) * 255;
+    const g = Math.min(255, Math.round(gRaw / 4) * 4);
+    const wQ = Math.round(l.w * 4) / 4;
+    const key = (g << 5) | alphaQ;
+
+    if (key !== activeKey || wQ !== activeW) {
+      if (pathOpen) ctx.stroke();
+      if (key !== activeKey) ctx.strokeStyle = cachedRgba(g, alphaQ);
+      if (wQ !== activeW) ctx.lineWidth = wQ;
+      ctx.beginPath();
+      activeKey = key;
+      activeW = wQ;
+      pathOpen = true;
+    }
+
     ctx.moveTo(l.x1, l.y1);
     ctx.lineTo(l.x2, l.y2);
-    ctx.stroke();
   }
+
+  if (pathOpen) ctx.stroke();
 }
 
 /**
  * Turn raw mode output into a finished frame: drop invisible marks, clamp
  * radii to the mode's floor, and z-sort far→near into draw order.
- *
- * This runs in the GEOMETRY step, not the painter, so a frame is a complete
- * set of draw instructions: every value is final and the array order is the
- * order to draw in. That is what lets the RN and SwiftUI ports share this
- * output verbatim — a port draws the list, it never re-derives anything —
- * and what lets the golden-vector tests compare numbers instead of pixels.
  */
 export function finalizeFrame(dots: Dot[], lines: Line[], rMin = 0.3): OrbFrame {
   const visible: Dot[] = [];
-  for (const d of dots) {
+  for (let i = 0; i < dots.length; i++) {
+    const d = dots[i];
     if ((d.a ?? 1) < 0.02) continue;
-    d.r = Math.max(rMin, d.r);
+    if (d.r < rMin) d.r = rMin;
     visible.push(d);
   }
   visible.sort((a, b) => a.z - b.z);
-  return { dots: visible, lines: lines.filter((l) => (l.a ?? 1) >= 0.02) };
+  return {
+    dots: visible,
+    lines: lines.length === 0 ? EMPTY_LINES : lines.filter((l) => (l.a ?? 1) >= 0.02),
+  };
 }
 
 /** Paint a finished frame. Lines first, so nodes sit on top of their edges. */

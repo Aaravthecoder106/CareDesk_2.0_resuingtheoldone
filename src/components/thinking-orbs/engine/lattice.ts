@@ -16,10 +16,28 @@ interface Move {
   ang: number;
 }
 
+const movesCache = new Map<number, Move[]>();
+const amountCache = new Map<number, number[]>();
+
+function getMoves(count: number): Move[] {
+  let moves = movesCache.get(count);
+  if (!moves) {
+    moves = makeMoves(count);
+    movesCache.set(count, moves);
+  }
+  return moves;
+}
+
 function solveCycle(time: number, count: number, slotDur: number, rest: number) {
   const cyc = 2 * count * slotDur + rest;
   const tc = time % cyc;
-  const amount = new Array<number>(count).fill(0);
+  let amount = amountCache.get(count);
+  if (!amount) {
+    amount = new Array<number>(count).fill(0);
+    amountCache.set(count, amount);
+  } else {
+    amount.fill(0);
+  }
   let active = -1;
   if (tc < 2 * count * slotDur) {
     const slot = Math.floor(tc / slotDur);
@@ -136,7 +154,7 @@ export const frameRubik: ModeFrame = (size, t, o) => {
   const pt = makeProj(t * 0.55, 0.35 + 0.1 * Math.sin(t * 0.9), cx, cy, R);
   const rs = radiusScale(size, o.rsPow ?? 0.6);
   const moveCount = o.moveCount ?? 14;
-  const moves = makeMoves(moveCount);
+  const moves = getMoves(moveCount);
   const sc = solveCycle(t, moveCount, 0.42, 1.2);
 
   const dots: Dot[] = [];

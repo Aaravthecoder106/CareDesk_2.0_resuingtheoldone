@@ -19,45 +19,55 @@ export const frameWeb: ModeFrame = (size, t, o) => {
   const nodeR = o.nodeR ?? 1.4;
   const nodeRDepth = o.nodeRDepth ?? 1.8;
 
-  // nodes: fib lattice + slow noise wander, renormalised to the surface
+  // nodes: fib lattice + slow noise wander, renormalised and projected once per frame
   const nodes: Array<[number, number, number]> = [];
+  const proj: Array<[number, number, number]> = [];
   for (let i = 0; i < nodeN; i++) {
     const d = fibDir(i, nodeN);
     const x = d[0] + 0.3 * (vnoise(i * 0.31 + 9, t * 0.24) - 0.5) * 2;
     const y = d[1] + 0.3 * (vnoise(i * 0.53 + 27, t * 0.21) - 0.5) * 2;
     const z = d[2] + 0.3 * (vnoise(i * 0.77 + 55, t * 0.27) - 0.5) * 2;
     const l = Math.sqrt(x * x + y * y + z * z);
-    nodes.push([x / l, y / l, z / l]);
+    const nx = x / l;
+    const ny = y / l;
+    const nz = z / l;
+    nodes.push([nx, ny, nz]);
+    proj.push(pt(nx, ny, nz));
   }
 
   const lines: Line[] = [];
   const dots: Dot[] = [];
+  const thrSq = thr * thr;
+  const lineW = Math.max(0.6, (o.lineW ?? 0.8) * rs);
 
-  // edges between close neighbours, alpha by proximity + depth
+  // edges between close neighbours, alpha by proximity + depth (no redundant re-projection)
   for (let i = 0; i < nodeN; i++) {
+    const ni = nodes[i];
+    const pi = proj[i];
     for (let j = i + 1; j < nodeN; j++) {
-      const dx = nodes[i][0] - nodes[j][0];
-      const dy = nodes[i][1] - nodes[j][1];
-      const dz = nodes[i][2] - nodes[j][2];
-      const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-      if (dist >= thr) continue;
-      const [x1, y1, z1] = pt(nodes[i][0], nodes[i][1], nodes[i][2]);
-      const [x2, y2, z2] = pt(nodes[j][0], nodes[j][1], nodes[j][2]);
-      const depth = ((z1 + z2) / 2 + 1) / 2;
+      const nj = nodes[j];
+      const dx = ni[0] - nj[0];
+      const dy = ni[1] - nj[1];
+      const dz = ni[2] - nj[2];
+      const distSq = dx * dx + dy * dy + dz * dz;
+      if (distSq >= thrSq) continue;
+      const dist = Math.sqrt(distSq);
+      const pj = proj[j];
+      const depth = ((pi[2] + pj[2]) / 2 + 1) / 2;
       lines.push({
-        x1,
-        y1,
-        x2,
-        y2,
+        x1: pi[0],
+        y1: pi[1],
+        x2: pj[0],
+        y2: pj[1],
         white: 0.42,
         a: (1 - dist / thr) * (0.3 + 0.55 * depth),
-        w: Math.max(0.6, (o.lineW ?? 0.8) * rs)
+        w: lineW
       });
     }
   }
 
   for (let i = 0; i < nodeN; i++) {
-    const [px, py, z] = pt(nodes[i][0], nodes[i][1], nodes[i][2]);
+    const [px, py, z] = proj[i];
     const depth = (z + 1) / 2;
     const pulse = 1 + 0.25 * Math.sin(t * 1.4 + i * 2.7);
     dots.push({
