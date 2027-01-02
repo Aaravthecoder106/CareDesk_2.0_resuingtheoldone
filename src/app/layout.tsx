@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Providers } from "@/components/providers";
 import { NavigationProgress } from "@/components/navigation-progress";
+import { WhatsAppComingSoon } from "@/components/whatsapp-coming-soon";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 
@@ -67,6 +68,7 @@ export default function RootLayout({
         <Providers>
           {children}
         </Providers>
+        <WhatsAppComingSoon />
         <Analytics />
       </body>
     </html>

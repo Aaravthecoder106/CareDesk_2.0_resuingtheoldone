@@ -392,3 +392,15 @@
     -webkit-tap-highlight-color: transparent;
   }
 }
+
+/* ===== Native Modal Dialog Scroll Containment ===== */
+dialog.cd-modal:modal {
+  overscroll-behavior: contain;
+}
+dialog.cd-modal::backdrop {
+  background-color: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
