@@ -8,6 +8,8 @@ import { logger } from '@/lib/logger'
 import { logAudit, requestIp } from '@/lib/data/audit'
 import { checkAndIncrementQuota } from '@/lib/data/subscriptions'
 
+export const maxDuration = 60
+
 export async function POST(req: NextRequest) {
   const start = Date.now()
   try {

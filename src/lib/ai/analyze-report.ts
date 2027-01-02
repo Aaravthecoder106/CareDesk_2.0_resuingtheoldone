@@ -1,5 +1,5 @@
 import 'server-only'
-import { generateTextWithImages, generateText, parseJsonReply } from './gemini'
+import { generateTextWithImages, generateTextWithFileUri, generateText, parseJsonReply } from './gemini'
 import { createAdminSupabaseClient } from '@/lib/supabase/admin'
 import { regenerateAnalyticsForUser } from '@/lib/data/analytics'
 import { logger } from '@/lib/logger'
@@ -111,36 +111,34 @@ export async function analyzeReport(
     let response: string
 
     if (isPdf && buffer.length > GEMINI_INLINE_LIMIT_BYTES) {
-      // Large PDF: try to extract text, fall back to inline with warning
-      logger.info({ reportId, fileSizeMB }, 'Large PDF detected, attempting text extraction')
+      // Large PDF (>18 MB, up to 50 MB): prefer Gemini Files API (handles scanned + text PDFs
+      // with full visual layout and deletes the temporary Google copy immediately after).
+      logger.info({ reportId, fileSizeMB }, 'Large PDF detected, uploading via Gemini Files API')
+      const pdfMime = mimeType === 'application/pdf' ? mimeType : 'application/pdf'
+      let filesApiErrMsg = ''
+      try {
+        response = await generateTextWithFileUri(
+          ANALYSIS_PROMPT,
+          buffer,
+          pdfMime,
+          filePath.split('/').pop() || 'medical-report.pdf'
+        )
+      } catch (filesErr) {
+        filesApiErrMsg = filesErr instanceof Error ? filesErr.message : String(filesErr)
+        logger.warn({ reportId, fileSizeMB, err: filesApiErrMsg }, 'Gemini Files API failed, falling back to text extraction')
 
-      const extractedText = await extractPdfTextViaFetch(buffer, filePath, admin)
-
-      if (extractedText && extractedText.length > 100) {
-        logger.info({ reportId, textLength: extractedText.length }, 'PDF text extracted successfully')
-
-        // Truncate if extremely long (Gemini context limit)
-        const maxChars = 100_000
-        const truncatedText = extractedText.length > maxChars
-          ? extractedText.slice(0, maxChars) + '\n\n[... truncated, text exceeded character limit ...]'
-          : extractedText
-
-        response = await generateText(TEXT_ANALYSIS_PROMPT + truncatedText)
-      } else {
-        // Text extraction failed — try inline anyway (may fail for very large files)
-        logger.info({ reportId, fileSizeMB }, 'Text extraction yielded no content, trying inline data')
-
-        const base64 = buffer.toString('base64')
-        try {
-          response = await generateTextWithImages(ANALYSIS_PROMPT, [
-            { data: base64, mimeType },
-          ])
-        } catch (inlineErr) {
-          const inlineMsg = inlineErr instanceof Error ? inlineErr.message : String(inlineErr)
-          logger.error({ reportId, fileSizeMB, err: inlineMsg }, 'Inline data also failed for large PDF')
+        const extractedText = await extractPdfTextViaFetch(buffer, filePath, admin)
+        if (extractedText && extractedText.length > 100) {
+          logger.info({ reportId, textLength: extractedText.length }, 'PDF text extracted successfully')
+          const maxChars = 100_000
+          const truncatedText = extractedText.length > maxChars
+            ? extractedText.slice(0, maxChars) + '\n\n[... truncated, text exceeded character limit ...]'
+            : extractedText
+          response = await generateText(TEXT_ANALYSIS_PROMPT + truncatedText)
+        } else {
+          logger.error({ reportId, fileSizeMB, err: filesApiErrMsg }, 'Large PDF analysis failed on both Files API and text extraction')
           throw new Error(
-            `This PDF is too large (${fileSizeMB} MB) for analysis. ` +
-            `Try: (1) compress the PDF, (2) split into smaller files, or (3) convert pages to images and upload those instead.`
+            `Could not analyze this large PDF (${fileSizeMB} MB): ${filesApiErrMsg.slice(0, 140) || 'no selectable text found'}. Please retry in a moment or compress/split the PDF.`
           )
         }
       }

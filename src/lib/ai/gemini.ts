@@ -8,6 +8,7 @@ const genAI = new GoogleGenerativeAI(env.GEMINI_API_KEY)
 const PRIMARY_MODEL = 'gemini-3.5-flash-lite'
 const FALLBACK_MODELS = ['gemini-4-hydrogen', 'gemini-flash-lite-latest']
 const PER_MODEL_TIMEOUT_MS = 20_000
+const LARGE_FILE_TIMEOUT_MS = 50_000
 
 const DEFAULT_CF_TEXT_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast'
 const DEFAULT_CF_VISION_MODEL = '@cf/meta/llama-3.2-11b-vision-instruct'
@@ -19,7 +20,10 @@ export function getGeminiModel(model: string = PRIMARY_MODEL) {
 }
 
 type InlineImage = { data: string; mimeType: string }
-type Part = { text: string } | { inlineData: InlineImage }
+type Part =
+  | { text: string }
+  | { inlineData: InlineImage }
+  | { fileData: { mimeType: string; fileUri: string } }
 
 async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -294,7 +298,7 @@ export async function generateText(prompt: string): Promise<string> {
   return generate([{ text: prompt }], prompt)
 }
 
-/** Prompt + inline files (images or PDFs) in one request. */
+/** Prompt + inline files (images or PDFs under ~18 MB) in one request. */
 export async function generateTextWithImages(
   prompt: string,
   images: InlineImage[]
@@ -309,6 +313,119 @@ export async function generateTextWithImages(
     prompt,
     images
   )
+}
+
+/**
+ * Upload a large PDF/image (18 MB – 50 MB+) via the Gemini Files API, run
+ * multimodal analysis with `fileData.fileUri`, and delete the remote file
+ * immediately afterward in `finally` for medical-data privacy.
+ */
+export async function generateTextWithFileUri(
+  prompt: string,
+  fileBuffer: Buffer,
+  mimeType: string,
+  displayName = 'medical-report'
+): Promise<string> {
+  const apiKey = env.GEMINI_API_KEY
+  if (!isConfiguredEnv(apiKey)) {
+    throw new Error('Gemini API key is not configured for large PDF analysis')
+  }
+
+  const boundary = `cd_${Date.now()}_${Math.random().toString(16).slice(2)}`
+  const safeName = displayName.replace(/[^\w.\- ]/g, '_').slice(0, 80) || 'medical-report'
+  const metaPart = Buffer.from(
+    `--${boundary}\r\n` +
+      `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+      `${JSON.stringify({ file: { displayName: safeName } })}\r\n` +
+      `--${boundary}\r\n` +
+      `Content-Type: ${mimeType}\r\n\r\n`,
+    'utf8'
+  )
+  const closingPart = Buffer.from(`\r\n--${boundary}--\r\n`, 'utf8')
+  const body = new Uint8Array(Buffer.concat([metaPart, fileBuffer, closingPart]))
+
+  const uploadRes = await withTimeout(
+    fetch('https://generativelanguage.googleapis.com/upload/v1beta/files?uploadType=multipart', {
+      method: 'POST',
+      headers: {
+        'x-goog-api-key': apiKey,
+        'X-Goog-Upload-Protocol': 'multipart',
+        'Content-Type': `multipart/related; boundary=${boundary}`,
+      },
+      body,
+    }),
+    LARGE_FILE_TIMEOUT_MS,
+    'gemini-files-upload'
+  )
+
+  if (!uploadRes.ok) {
+    const errText = await uploadRes.text().catch(() => '')
+    throw new Error(`Gemini Files upload HTTP ${uploadRes.status}: ${errText.slice(0, 200)}`)
+  }
+
+  const uploadJson = (await uploadRes.json()) as {
+    file?: { name?: string; uri?: string; mimeType?: string; state?: string }
+  }
+  const uploaded = uploadJson.file
+  if (!uploaded?.name || !uploaded?.uri) {
+    throw new Error('Gemini Files upload did not return file metadata')
+  }
+
+  const fileName = uploaded.name
+  const fileUri = uploaded.uri
+  const effectiveMime = uploaded.mimeType || mimeType
+  let state = uploaded.state
+
+  try {
+    // Poll briefly if Gemini is still indexing a large multi-page PDF
+    for (let attempt = 0; state === 'PROCESSING' && attempt < 12; attempt++) {
+      await new Promise((r) => setTimeout(r, 2000))
+      const statusRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/${fileName}`, {
+        headers: { 'x-goog-api-key': apiKey },
+      })
+      if (!statusRes.ok) break
+      const statusJson = (await statusRes.json()) as { state?: string }
+      state = statusJson.state
+    }
+
+    if (state === 'FAILED') {
+      throw new Error('Gemini failed to process the uploaded PDF file')
+    }
+
+    const parts: Part[] = [
+      { text: prompt },
+      { fileData: { mimeType: effectiveMime, fileUri } },
+    ]
+
+    const models = [PRIMARY_MODEL, ...FALLBACK_MODELS]
+    let lastError: unknown
+    for (const modelName of models) {
+      try {
+        const result = await withTimeout(
+          getGeminiModel(modelName).generateContent(parts),
+          LARGE_FILE_TIMEOUT_MS,
+          `fileUri:${modelName}`
+        )
+        return result.response.text()
+      } catch (err) {
+        lastError = err
+        logger.warn(
+          { provider: 'gemini-files', model: modelName, err: err instanceof Error ? err.message : String(err) },
+          'Gemini Files API generateContent failed, trying next model'
+        )
+      }
+    }
+
+    throw lastError instanceof Error
+      ? lastError
+      : new Error(String(lastError || 'Gemini Files API analysis failed'))
+  } finally {
+    // Delete patient file from Google servers immediately after analysis (DPDP privacy hygiene)
+    await fetch(`https://generativelanguage.googleapis.com/v1beta/${fileName}`, {
+      method: 'DELETE',
+      headers: { 'x-goog-api-key': apiKey },
+    }).catch(() => {})
+  }
 }
 
 export async function generateEmbedding(text: string): Promise<number[]> {

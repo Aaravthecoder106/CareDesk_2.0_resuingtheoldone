@@ -8,6 +8,8 @@ import { logger } from '@/lib/logger'
 import { logAudit, requestIp } from '@/lib/data/audit'
 import { checkAndIncrementQuota } from '@/lib/data/subscriptions'
 
+export const maxDuration = 60
+
 const MAX_FILE_SIZE = 50 * 1024 * 1024 // 50 MB (Supabase Free bucket max; >3 MB uses direct presigned upload)
 
 const ALLOWED_MIME_TYPES = new Set([
